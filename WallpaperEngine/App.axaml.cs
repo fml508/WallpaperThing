@@ -24,10 +24,9 @@ namespace WallpaperEngine
                 // Avoid duplicate validations from both Avalonia and the CommunityToolkit. 
                 // More info: https://docs.avaloniaui.net/docs/guides/development-guides/data-validation#manage-validationplugins
                 DisableAvaloniaDataAnnotationValidation();
-                desktop.MainWindow = new MainWindow
-                {
-                    DataContext = new MainWindowViewModel(),
-                };
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                _wallpapers = new MainWindowViewModel();
+                Avalonia.Threading.Dispatcher.UIThread.Post(_wallpapers.Start);
             }
 
             base.OnFrameworkInitializationCompleted();
@@ -46,30 +45,26 @@ namespace WallpaperEngine
             }
         }
 
+        private MainWindowViewModel? _wallpapers;
         private SettingsWindow? _settingsWindow;
 
         private void Next_Clicked(object? sender, System.EventArgs e)
         {
-            var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-            (desktop?.MainWindow?.DataContext as MainWindowViewModel)?.Next();
+            _wallpapers?.Next();
         }
 
         private void Pause_Clicked(object? sender, System.EventArgs e)
         {
-            var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-            if (desktop?.MainWindow?.DataContext is MainWindowViewModel vm && sender is NativeMenuItem item)
+            if (_wallpapers != null && sender is NativeMenuItem item)
             {
-                vm.TogglePause();
-                item.IsChecked = vm.IsPaused;
+                _wallpapers.TogglePause();
+                item.IsChecked = _wallpapers.IsPaused;
             }
         }
 
         private void Settings_Clicked(object? sender, System.EventArgs e)
         {
-            var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-            var vm = desktop?.MainWindow?.DataContext as MainWindowViewModel;
-
-            if (vm == null) return;
+            if (_wallpapers == null) return;
 
             if (_settingsWindow != null)
             {
@@ -77,19 +72,19 @@ namespace WallpaperEngine
                 return;
             }
 
-            _settingsWindow = new SettingsWindow(vm);
+            _settingsWindow = new SettingsWindow(_wallpapers);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
         }
 
-        private void Exit_Clicked(object? sender, System.EventArgs e)
+        private async void Exit_Clicked(object? sender, System.EventArgs e)
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
+                if (_wallpapers != null)
+                    await _wallpapers.ShutdownAsync();
                 desktop.Shutdown();
             }
         }
-
-
     }
 }

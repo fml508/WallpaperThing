@@ -1,13 +1,17 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:WallpaperEngine.ViewModels"
+        xmlns:views="using:WallpaperEngine.Views"
         x:Class="WallpaperEngine.Views.MainWindow"
-        x:DataType="vm:MainWindowViewModel"
         SystemDecorations="None"
         WindowStartupLocation="Manual"
         ShowInTaskbar="False"
         ShowActivated="False"
         CanResize="False"
         Background="Black">
-    <Image Source="{Binding CurrentImage}" Stretch="UniformToFill"/>
+	<Grid>
+		<TransitioningContentControl Name="ImageLayer"
+                                     HorizontalContentAlignment="Stretch"
+                                     VerticalContentAlignment="Stretch"/>
+		<views:VideoHost x:Name="VideoLayer" IsVisible="False"/>
+	</Grid>
 </Window>

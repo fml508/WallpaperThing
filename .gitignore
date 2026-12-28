@@ -8,3 +8,4 @@ WallpaperEngine/realcugan-ncnn-vulkan-20220728-windows/
 publish/
 *.pdb
 *.patch
+*.zip

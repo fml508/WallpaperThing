@@ -1,68 +1,173 @@
 using System;
+using System.IO;
+using System.Threading.Tasks;
+using Avalonia.Animation;
 using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using LibVLCSharp.Shared;
 using WallpaperEngine.Services;
 using WallpaperEngine.ViewModels;
+using MediaPlayer = LibVLCSharp.Shared.MediaPlayer;
 
 namespace WallpaperEngine.Views
 {
     public partial class MainWindow : Window
     {
-        // Null az elsődleges ablaknál, a többi monitor ablakánál a saját kijelzője
+        private static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(800);
+
         private readonly Screen? _screen;
+        private readonly LibVLC? _libVlc;
+        private readonly MediaPlayer? _player;
+        private Task _videoQueue = Task.CompletedTask;
+        private Bitmap? _bitmap;
+        private int _request;
 
         public MainWindow()
         {
             InitializeComponent();
         }
 
-        private MainWindow(Screen screen) : this()
+        public MainWindow(Screen screen, LibVLC libVlc) : this()
         {
             _screen = screen;
+            _libVlc = libVlc;
+            _player = new MediaPlayer(libVlc)
+            {
+                EnableHardwareDecoding = true,
+                EnableKeyInput = false,
+                EnableMouseInput = false,
+                CropGeometry = $"{screen.Bounds.Width}:{screen.Bounds.Height}"
+            };
+            VideoLayer.HandleCreated += handle => _player.Hwnd = handle;
         }
 
         protected override void OnOpened(EventArgs e)
         {
             base.OnOpened(e);
 
-            var screen = _screen ?? Screens.Primary;
-            if (screen != null)
-                Cover(screen);
-
-            if (_screen != null || DataContext is not MainWindowViewModel vm)
-                return;
-
-            int width = screen?.Bounds.Width ?? 1920;
-            foreach (var other in Screens.All)
-            {
-                if (screen != null && other.Bounds == screen.Bounds) continue;
-
-                width = Math.Max(width, other.Bounds.Width);
-                new MainWindow(other) { DataContext = vm }.Show();
-            }
-
-            vm.TargetWidth = width;
-            vm.Start();
-        }
-
-        private void Cover(Screen screen)
-        {
-            var b = screen.Bounds;
-            Position = b.Position;
-            Width = b.Width / screen.Scaling;
-            Height = b.Height / screen.Scaling;
-
             var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-            if (OperatingSystem.IsWindows() && hwnd != IntPtr.Zero
-                && !DesktopHost.Attach(hwnd, b.X, b.Y, b.Width, b.Height))
+            if (_screen == null || hwnd == IntPtr.Zero || !OperatingSystem.IsWindows()) return;
+
+            var b = _screen.Bounds;
+
+            Position = b.Position;
+            Width = b.Width / _screen.Scaling;
+            Height = b.Height / _screen.Scaling;
+            bool attached = DesktopHost.Attach(hwnd, b.X, b.Y, b.Width, b.Height);
+            if (!attached)
                 Hide();
         }
 
-        protected override void OnClosed(EventArgs e)
+        public async void ShowMedia(string file, string transition)
         {
-            base.OnClosed(e);
-            if (OperatingSystem.IsWindows())
-                DesktopHost.RestoreWallpaper();
+            int request = ++_request;
+
+            if (MainWindowViewModel.IsVideo(file))
+            {
+                SetImage(null, null);
+                VideoLayer.IsVisible = true;
+                Enqueue(() => Play(file));
+                return;
+            }
+
+            try
+            {
+                int width = _screen?.Bounds.Width ?? 1920;
+                var bitmap = await Task.Run(() =>
+                {
+                    using var stream = File.OpenRead(file);
+                    return Bitmap.DecodeToWidth(stream, width);
+                });
+
+                if (request != _request)
+                {
+                    bitmap.Dispose();
+                    return;
+                }
+
+                if (VideoLayer.IsVisible)
+                {
+                    VideoLayer.IsVisible = false;
+                    Enqueue(() => _player?.Stop());
+                }
+                SetImage(bitmap, CreateTransition(transition));
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        public void SetPaused(bool paused) => Enqueue(() => _player?.SetPause(paused));
+
+        public async Task ShutdownAsync()
+        {
+            _request++;
+            Enqueue(() => _player?.Stop());
+            await Task.WhenAny(_videoQueue, Task.Delay(3000));
+            if (_videoQueue.IsCompleted)
+                _player?.Dispose();
+            Close();
+            _bitmap?.Dispose();
+        }
+
+        private async void SetImage(Bitmap? bitmap, IPageTransition? transition)
+        {
+            var old = _bitmap;
+            _bitmap = bitmap;
+
+            ImageLayer.PageTransition = transition;
+            ImageLayer.Content = bitmap == null
+                ? null
+                : new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
+
+            if (old == null) return;
+            await Task.Delay(Duration * 2);
+            old.Dispose();
+        }
+
+        private void Play(string file)
+        {
+            if (_player == null || _libVlc == null) return;
+
+            using var media = new Media(_libVlc, file, FromType.FromPath);
+            media.AddOption(":input-repeat=65535");
+            if (file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+                media.AddOption(":demux=avformat");
+            _player.Play(media);
+        }
+
+        private void Enqueue(Action action)
+        {
+            _videoQueue = _videoQueue.ContinueWith(_ =>
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception)
+                {
+                }
+            }, TaskScheduler.Default);
+        }
+
+        private static IPageTransition? CreateTransition(string name)
+        {
+            if (name == "Véletlenszerű")
+            {
+                string[] all = { "Áttűnés", "Csúsztatás", "Függőleges csúsztatás", "3D forgatás" };
+                name = all[Random.Shared.Next(all.Length)];
+            }
+
+            return name switch
+            {
+                "Áttűnés" => new CrossFade(Duration),
+                "Csúsztatás" => new PageSlide(Duration),
+                "Függőleges csúsztatás" => new PageSlide(Duration, PageSlide.SlideAxis.Vertical),
+                "3D forgatás" => new Rotate3DTransition(Duration),
+                _ => null
+            };
         }
     }
 }

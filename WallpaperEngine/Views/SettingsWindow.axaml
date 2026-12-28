@@ -5,7 +5,7 @@
         Width="440" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterScreen">
     <StackPanel Margin="20" Spacing="10">
-        <TextBlock Text="Képmappa:" FontWeight="Bold"/>
+        <TextBlock Text="Média mappa:" FontWeight="Bold"/>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBox Name="PathTextBox"/>
             <Button Grid.Column="1" Content="Tallózás..." Click="BrowseButton_Click"/>
@@ -13,6 +13,9 @@
         <TextBlock Text="Váltási idő (másodperc):" FontWeight="Bold"/>
         <NumericUpDown Name="IntervalNumeric" Minimum="1" Maximum="86400" FormatString="0"/>
         <CheckBox Name="ShuffleCheckBox" Content="Véletlenszerű sorrend"/>
+        <CheckBox Name="PerMonitorCheckBox" Content="Minden monitoron másik háttér"/>
+        <TextBlock Text="Átmenet (képeknél):" FontWeight="Bold"/>
+        <ComboBox Name="TransitionComboBox" HorizontalAlignment="Stretch"/>
         <CheckBox Name="AutoStartCheckBox" Content="Indítás a Windowszal"/>
         <TextBlock Name="ErrorText" Foreground="Red" IsVisible="False" Text="A megadott mappa nem létezik."/>
         <Button Content="Mentés és alkalmazás" HorizontalAlignment="Stretch"

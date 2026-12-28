@@ -10,6 +10,8 @@ namespace WallpaperEngine.Services
             Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
         public int IntervalSeconds { get; set; } = 60;
         public bool Shuffle { get; set; }
+        public bool DifferentPerMonitor { get; set; }
+        public string Transition { get; set; } = "Áttűnés";
 
         private static string FilePath => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -41,7 +43,6 @@ namespace WallpaperEngine.Services
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                System.Diagnostics.Debug.WriteLine(e);
             }
         }
     }

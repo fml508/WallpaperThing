@@ -26,12 +26,18 @@ namespace WallpaperEngine.Views
             PathTextBox.Text = mainVm.Settings.FolderPath;
             IntervalNumeric.Value = mainVm.Settings.IntervalSeconds;
             ShuffleCheckBox.IsChecked = mainVm.Settings.Shuffle;
+            PerMonitorCheckBox.IsChecked = mainVm.Settings.DifferentPerMonitor;
+            TransitionComboBox.ItemsSource = new[]
+            {
+                "Nincs", "Áttűnés", "Csúsztatás", "Függőleges csúsztatás", "3D forgatás", "Véletlenszerű"
+            };
+            TransitionComboBox.SelectedItem = mainVm.Settings.Transition;
         }
 
         private async void BrowseButton_Click(object? sender, RoutedEventArgs e)
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(
-                new FolderPickerOpenOptions { Title = "Képmappa kiválasztása" });
+                new FolderPickerOpenOptions { Title = "Mappa kiválasztása" });
 
             if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
                 PathTextBox.Text = path;
@@ -51,6 +57,8 @@ namespace WallpaperEngine.Views
                 _mainVm.Settings.FolderPath = path;
                 _mainVm.Settings.IntervalSeconds = (int)(IntervalNumeric.Value ?? 60);
                 _mainVm.Settings.Shuffle = ShuffleCheckBox.IsChecked == true;
+                _mainVm.Settings.DifferentPerMonitor = PerMonitorCheckBox.IsChecked == true;
+                _mainVm.Settings.Transition = TransitionComboBox.SelectedItem as string ?? "Áttűnés";
                 _mainVm.Settings.Save();
                 _mainVm.Start();
             }

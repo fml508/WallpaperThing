@@ -1,38 +1,57 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Avalonia.Media.Imaging;
+using Avalonia.Controls;
 using Avalonia.Threading;
-using CommunityToolkit.Mvvm.ComponentModel;
+using LibVLCSharp.Shared;
 using WallpaperEngine.Services;
+using WallpaperEngine.Views;
 
 namespace WallpaperEngine.ViewModels
 {
-    public partial class MainWindowViewModel : ViewModelBase
+    public class MainWindowViewModel : ViewModelBase
     {
-        private static readonly string[] Extensions = { ".jpg", ".jpeg", ".png", ".bmp", ".webp" };
-
-        [ObservableProperty]
-        private Bitmap? _currentImage;
+        private static readonly string[] ImageExtensions = { ".jpg", ".jpeg", ".png", ".bmp", ".webp" };
+        private static readonly string[] VideoExtensions = { ".mp4", ".mkv", ".webm", ".mov", ".avi", ".wmv", ".m4v", ".gif" };
 
         private readonly DispatcherTimer _timer = new();
+        private readonly DispatcherTimer _screenTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+        private readonly List<MainWindow> _windows = new();
+        private readonly Window _probe = new();
+        private readonly LibVLC _libVlc;
+
         private string[] _files = Array.Empty<string>();
         private int _index;
-        private bool _loading;
+        private bool _rebuilding;
 
         public AppSettings Settings { get; } = AppSettings.Load();
-        public int TargetWidth { get; set; } = 1920;
 
         public bool IsPaused { get; private set; }
 
         public MainWindowViewModel()
         {
+            Core.Initialize();
+            _libVlc = new LibVLC("--no-audio", "--no-video-title-show", "--no-osd");
+
             _timer.Tick += (_, _) => Next();
+            _screenTimer.Tick += async (_, _) => await RebuildWindowsAsync();
+            _probe.Screens.Changed += (_, _) =>
+            {
+                _screenTimer.Stop();
+                _screenTimer.Start();
+            };
         }
+
+        public static bool IsVideo(string file) =>
+            VideoExtensions.Contains(Path.GetExtension(file).ToLowerInvariant());
 
         public void Start()
         {
+            if (_windows.Count == 0)
+                CreateWindows();
+
             _timer.Stop();
             _timer.Interval = TimeSpan.FromSeconds(Settings.IntervalSeconds);
             LoadFiles();
@@ -46,11 +65,14 @@ namespace WallpaperEngine.ViewModels
             IsPaused = !IsPaused;
             if (IsPaused) _timer.Stop();
             else _timer.Start();
+
+            foreach (var window in _windows)
+                window.SetPaused(IsPaused);
         }
 
-        public async void Next()
+        public void Next()
         {
-            if (_loading) return;
+            if (_rebuilding) return;
 
             if (_index >= _files.Length)
             {
@@ -59,29 +81,55 @@ namespace WallpaperEngine.ViewModels
             }
             if (_files.Length == 0) return;
 
-            _loading = true;
-            string file = _files[_index++];
-            try
+            string file = _files[_index];
+            for (int i = 0; i < _windows.Count; i++)
             {
-                int width = TargetWidth;
-                var bitmap = await Task.Run(() =>
-                {
-                    using var stream = File.OpenRead(file);
-                    return Bitmap.DecodeToWidth(stream, width);
-                });
+                if (Settings.DifferentPerMonitor)
+                    file = _files[(_index + i) % _files.Length];
 
-                var old = CurrentImage;
-                CurrentImage = bitmap;
-                old?.Dispose();
+                _windows[i].ShowMedia(file, Settings.Transition);
             }
-            catch (Exception e)
+
+            _index += Settings.DifferentPerMonitor ? Math.Max(1, _windows.Count) : 1;
+        }
+
+        public async Task ShutdownAsync()
+        {
+            _timer.Stop();
+            _screenTimer.Stop();
+            await CloseWindowsAsync();
+            _libVlc.Dispose();
+            if (OperatingSystem.IsWindows())
+                DesktopHost.RestoreWallpaper();
+        }
+
+        private void CreateWindows()
+        {
+            foreach (var screen in _probe.Screens.All)
             {
-                System.Diagnostics.Debug.WriteLine($"Nem sikerült betölteni: {file} ({e.Message})");
+                var window = new MainWindow(screen, _libVlc);
+                _windows.Add(window);
+                window.Show();
             }
-            finally
-            {
-                _loading = false;
-            }
+        }
+
+        private async Task CloseWindowsAsync()
+        {
+            foreach (var window in _windows.ToArray())
+                await window.ShutdownAsync();
+            _windows.Clear();
+        }
+
+        private async Task RebuildWindowsAsync()
+        {
+            _screenTimer.Stop();
+            if (_rebuilding) return;
+
+            _rebuilding = true;
+            await CloseWindowsAsync();
+            CreateWindows();
+            _rebuilding = false;
+            Start();
         }
 
         private void LoadFiles()
@@ -89,7 +137,7 @@ namespace WallpaperEngine.ViewModels
             try
             {
                 _files = Directory.EnumerateFiles(Settings.FolderPath)
-                    .Where(f => Extensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                    .Where(f => IsVideo(f) || ImageExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
                     .OrderBy(f => f)
                     .ToArray();
             }
