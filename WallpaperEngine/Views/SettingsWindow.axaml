@@ -1,19 +1,20 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="WallpaperEngine.Views.SettingsWindow"
-        Title="Beállítások" 
-        Width="400" Height="250"
+        Title="Beállítások"
+        Width="440" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterScreen">
-    
     <StackPanel Margin="20" Spacing="10">
-        <TextBlock Text="Képmappa elérési útja:" FontWeight="Bold"/>
-        <TextBox Name="PathTextBox" Watermark="C:\Kepek\Mappaja"/>
-        
-        <TextBlock Text="Váltási idő (másodperc):" FontWeight="Bold" Margin="0,10,0,0"/>
-        <NumericUpDown Name="IntervalNumeric" Minimum="1" Maximum="3600" Value="5"/>
-        
-        <Button Name="SaveButton" Content="Mentés és Alkalmazás" 
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                Margin="0,20,0,0" Click="SaveButton_Click"/>
+        <TextBlock Text="Képmappa:" FontWeight="Bold"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox Name="PathTextBox"/>
+            <Button Grid.Column="1" Content="Tallózás..." Click="BrowseButton_Click"/>
+        </Grid>
+        <TextBlock Text="Váltási idő (másodperc):" FontWeight="Bold"/>
+        <NumericUpDown Name="IntervalNumeric" Minimum="1" Maximum="86400" FormatString="0"/>
+        <CheckBox Name="ShuffleCheckBox" Content="Véletlenszerű sorrend"/>
+        <TextBlock Name="ErrorText" Foreground="Red" IsVisible="False" Text="A megadott mappa nem létezik."/>
+        <Button Content="Mentés és alkalmazás" HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center" Click="SaveButton_Click"/>
     </StackPanel>
 </Window>

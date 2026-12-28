@@ -45,13 +45,30 @@ namespace WallpaperEngine
             }
         }
 
+        private SettingsWindow? _settingsWindow;
+
+        private void Next_Clicked(object? sender, System.EventArgs e)
+        {
+            var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+            (desktop?.MainWindow?.DataContext as MainWindowViewModel)?.Next();
+        }
+
         private void Settings_Clicked(object? sender, System.EventArgs e)
         {
             var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
             var vm = desktop?.MainWindow?.DataContext as MainWindowViewModel;
 
-            var settingsWindow = new SettingsWindow(vm);
-            settingsWindow.Show();
+            if (vm == null) return;
+
+            if (_settingsWindow != null)
+            {
+                _settingsWindow.Activate();
+                return;
+            }
+
+            _settingsWindow = new SettingsWindow(vm);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
         }
 
         private void Exit_Clicked(object? sender, System.EventArgs e)

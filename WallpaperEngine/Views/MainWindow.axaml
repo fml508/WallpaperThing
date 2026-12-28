@@ -6,13 +6,8 @@
         SystemDecorations="None"
         WindowStartupLocation="Manual"
         ShowInTaskbar="False"
-        Topmost="False"
-        ExtendClientAreaToDecorationsHint="False"
+        ShowActivated="False"
+        CanResize="False"
         Background="Black">
-
-   <Grid Margin="0">
-    <ContentPresenter Content="{Binding CurrentWallpaperView}" 
-                      HorizontalAlignment="Stretch" 
-                      VerticalAlignment="Stretch" />
-</Grid>
+    <Image Source="{Binding CurrentImage}" Stretch="UniformToFill"/>
 </Window>

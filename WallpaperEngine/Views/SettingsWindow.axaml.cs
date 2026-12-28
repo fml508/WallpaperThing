@@ -1,5 +1,7 @@
+using System.IO;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using WallpaperEngine.ViewModels;
 
 namespace WallpaperEngine.Views
@@ -12,34 +14,42 @@ namespace WallpaperEngine.Views
         {
             InitializeComponent();
         }
-        public SettingsWindow(MainWindowViewModel? mainVm = null)
+
+        public SettingsWindow(MainWindowViewModel mainVm) : this()
         {
-            InitializeComponent();
             _mainVm = mainVm;
+            PathTextBox.Text = mainVm.Settings.FolderPath;
+            IntervalNumeric.Value = mainVm.Settings.IntervalSeconds;
+            ShuffleCheckBox.IsChecked = mainVm.Settings.Shuffle;
+        }
+
+        private async void BrowseButton_Click(object? sender, RoutedEventArgs e)
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(
+                new FolderPickerOpenOptions { Title = "Képmappa kiválasztása" });
+
+            if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
+                PathTextBox.Text = path;
         }
 
         private void SaveButton_Click(object? sender, RoutedEventArgs e)
         {
-            string newPath = PathTextBox.Text ?? "";
-            int newInterval = (int)(IntervalNumeric.Value ?? 5m);
-
-            if (string.IsNullOrWhiteSpace(newPath))
+            string path = PathTextBox.Text?.Trim() ?? "";
+            if (!Directory.Exists(path))
             {
-                // Ha üres, csak az intervalt frissítjük, a mappát nem változtatjuk
-                _mainVm?.RefreshIntervalOnly(newInterval);
-                this.Close();
+                ErrorText.IsVisible = true;
                 return;
             }
 
-            if (!System.IO.Directory.Exists(newPath))
+            if (_mainVm != null)
             {
-                // Hibás mappa — ne csináljunk semmit, adjunk visszajelzést
-                PathTextBox.Classes.Add("error"); // opcionális vizuális jelzés
-                return;
+                _mainVm.Settings.FolderPath = path;
+                _mainVm.Settings.IntervalSeconds = (int)(IntervalNumeric.Value ?? 60);
+                _mainVm.Settings.Shuffle = ShuffleCheckBox.IsChecked == true;
+                _mainVm.Settings.Save();
+                _mainVm.Start();
             }
-
-            _mainVm?.RefreshSettings(newPath, newInterval);
-            this.Close();
+            Close();
         }
     }
 }

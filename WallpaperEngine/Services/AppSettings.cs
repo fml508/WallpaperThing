@@ -1,0 +1,48 @@
+using System;
+using System.IO;
+using System.Text.Json;
+
+namespace WallpaperEngine.Services
+{
+    public class AppSettings
+    {
+        public string FolderPath { get; set; } =
+            Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        public int IntervalSeconds { get; set; } = 60;
+        public bool Shuffle { get; set; }
+
+        private static string FilePath => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "WallpaperThing", "settings.json");
+
+        public static AppSettings Load()
+        {
+            try
+            {
+                var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath));
+                if (settings != null)
+                {
+                    settings.IntervalSeconds = Math.Clamp(settings.IntervalSeconds, 1, 86400);
+                    return settings;
+                }
+            }
+            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+            {
+            }
+            return new AppSettings();
+        }
+
+        public void Save()
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+                File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Debug.WriteLine(e);
+            }
+        }
+    }
+}

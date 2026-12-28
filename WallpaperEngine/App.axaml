@@ -1,7 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="WallpaperEngine.App"
-             xmlns:local="using:WallpaperEngine"
              RequestedThemeVariant="Default">
 
     <TrayIcon.Icons>
@@ -11,6 +10,7 @@
                       IsVisible="True">
                 <TrayIcon.Menu>
                     <NativeMenu>
+                        <NativeMenuItem Header="Következő kép" Click="Next_Clicked"/>
                         <NativeMenuItem Header="Beállítások" Click="Settings_Clicked"/>
                         <NativeMenuItem Header="Kilépés" Click="Exit_Clicked"/>
                     </NativeMenu>
@@ -19,10 +19,6 @@
         </TrayIcons>
     </TrayIcon.Icons>   
 
-    <Application.DataTemplates>
-        <local:ViewLocator/>
-    </Application.DataTemplates>
-  
     <Application.Styles>
         <FluentTheme />
     </Application.Styles>

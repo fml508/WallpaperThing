@@ -1,82 +1,96 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
-using Avalonia.Controls;
-using WallpaperEngine.Views;
+using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using System;
+using CommunityToolkit.Mvvm.ComponentModel;
+using WallpaperEngine.Services;
 
 namespace WallpaperEngine.ViewModels
 {
     public partial class MainWindowViewModel : ViewModelBase
     {
-        [ObservableProperty]
-        private Control? _currentWallpaperView;
+        private static readonly string[] Extensions = { ".jpg", ".jpeg", ".png", ".bmp", ".webp" };
 
-        private string _folderPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
+        [ObservableProperty]
+        private Bitmap? _currentImage;
+
+        private readonly DispatcherTimer _timer = new();
         private string[] _files = Array.Empty<string>();
-        private int _currentIndex = 0;
-        private DispatcherTimer? _timer;
+        private int _index;
+        private bool _loading;
+
+        public AppSettings Settings { get; } = AppSettings.Load();
+        public int TargetWidth { get; set; } = 1920;
 
         public MainWindowViewModel()
         {
-            LoadFiles(_folderPath);
-            StartTimer(5);
+            _timer.Tick += (_, _) => Next();
         }
 
-        public void RefreshSettings(string folderPath, int intervalSeconds)
+        public void Start()
         {
-            _timer?.Stop();
-            _folderPath = folderPath;
-            _currentIndex = 0;
-            LoadFiles(folderPath);
+            _timer.Stop();
+            _timer.Interval = TimeSpan.FromSeconds(Settings.IntervalSeconds);
+            LoadFiles();
+            _index = 0;
+            Next();
+            _timer.Start();
+        }
 
-            if (_files.Length > 0)
+        public async void Next()
+        {
+            if (_loading) return;
+
+            if (_index >= _files.Length)
             {
-                if (_timer == null)
+                LoadFiles();
+                _index = 0;
+            }
+            if (_files.Length == 0) return;
+
+            _loading = true;
+            string file = _files[_index++];
+            try
+            {
+                int width = TargetWidth;
+                var bitmap = await Task.Run(() =>
                 {
-                    _timer = new DispatcherTimer();
-                    _timer.Tick += (s, e) => ShowNextWallpaper();
-                }
-                _timer.Interval = TimeSpan.FromSeconds(intervalSeconds);
-                _timer.Start();
-                ShowNextWallpaper();
+                    using var stream = File.OpenRead(file);
+                    return Bitmap.DecodeToWidth(stream, width);
+                });
+
+                var old = CurrentImage;
+                CurrentImage = bitmap;
+                old?.Dispose();
+            }
+            catch (Exception e)
+            {
+                System.Diagnostics.Debug.WriteLine($"Nem sikerült betölteni: {file} ({e.Message})");
+            }
+            finally
+            {
+                _loading = false;
             }
         }
 
-        private void LoadFiles(string folderPath)
+        private void LoadFiles()
         {
-            _files = Directory.GetFiles(folderPath, "*.*")
-                .Where(f => f.EndsWith(".jpg") || f.EndsWith(".png") || f.EndsWith(".jpeg"))
-                .ToArray();
-        }
+            try
+            {
+                _files = Directory.EnumerateFiles(Settings.FolderPath)
+                    .Where(f => Extensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                    .OrderBy(f => f)
+                    .ToArray();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                _files = Array.Empty<string>();
+            }
 
-        private void StartTimer(int intervalSeconds)
-        {
-            if (_files.Length == 0) return;
-
-            _timer = new DispatcherTimer();
-            _timer.Interval = TimeSpan.FromSeconds(intervalSeconds);
-            _timer.Tick += (s, e) => ShowNextWallpaper();
-            _timer.Start();
-
-            ShowNextWallpaper();
-        }
-
-        private void ShowNextWallpaper()
-        {
-            if (_files.Length == 0) return;
-
-            string currentFile = _files[_currentIndex];
-            CurrentWallpaperView = new ImageWallpaperView(currentFile);
-            _currentIndex = (_currentIndex + 1) % _files.Length;
-        }
-        public void RefreshIntervalOnly(int intervalSeconds)
-        {
-            if (_timer == null) return;
-            _timer.Stop();
-            _timer.Interval = TimeSpan.FromSeconds(intervalSeconds);
-            _timer.Start();
+            if (Settings.Shuffle)
+                Random.Shared.Shuffle(_files);
         }
     }
 }
