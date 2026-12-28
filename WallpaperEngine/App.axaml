@@ -11,6 +11,7 @@
                 <TrayIcon.Menu>
                     <NativeMenu>
                         <NativeMenuItem Header="Következő kép" Click="Next_Clicked"/>
+                        <NativeMenuItem Header="Szüneteltetés" ToggleType="CheckBox" Click="Pause_Clicked"/>
                         <NativeMenuItem Header="Beállítások" Click="Settings_Clicked"/>
                         <NativeMenuItem Header="Kilépés" Click="Exit_Clicked"/>
                     </NativeMenu>

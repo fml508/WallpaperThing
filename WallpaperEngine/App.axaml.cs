@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data.Core;
 using Avalonia.Data.Core.Plugins;
@@ -51,6 +52,16 @@ namespace WallpaperEngine
         {
             var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
             (desktop?.MainWindow?.DataContext as MainWindowViewModel)?.Next();
+        }
+
+        private void Pause_Clicked(object? sender, System.EventArgs e)
+        {
+            var desktop = ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+            if (desktop?.MainWindow?.DataContext is MainWindowViewModel vm && sender is NativeMenuItem item)
+            {
+                vm.TogglePause();
+                item.IsChecked = vm.IsPaused;
+            }
         }
 
         private void Settings_Clicked(object? sender, System.EventArgs e)

@@ -2,6 +2,7 @@ using System.IO;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using WallpaperEngine.Services;
 using WallpaperEngine.ViewModels;
 
 namespace WallpaperEngine.Views
@@ -13,6 +14,10 @@ namespace WallpaperEngine.Views
         public SettingsWindow()
         {
             InitializeComponent();
+
+            AutoStartCheckBox.IsVisible = System.OperatingSystem.IsWindows();
+            if (System.OperatingSystem.IsWindows())
+                AutoStartCheckBox.IsChecked = AutoStart.IsEnabled();
         }
 
         public SettingsWindow(MainWindowViewModel mainVm) : this()
@@ -49,6 +54,8 @@ namespace WallpaperEngine.Views
                 _mainVm.Settings.Save();
                 _mainVm.Start();
             }
+            if (System.OperatingSystem.IsWindows())
+                AutoStart.Set(AutoStartCheckBox.IsChecked == true);
             Close();
         }
     }

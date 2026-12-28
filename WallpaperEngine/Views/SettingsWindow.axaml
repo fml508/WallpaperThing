@@ -13,6 +13,7 @@
         <TextBlock Text="Váltási idő (másodperc):" FontWeight="Bold"/>
         <NumericUpDown Name="IntervalNumeric" Minimum="1" Maximum="86400" FormatString="0"/>
         <CheckBox Name="ShuffleCheckBox" Content="Véletlenszerű sorrend"/>
+        <CheckBox Name="AutoStartCheckBox" Content="Indítás a Windowszal"/>
         <TextBlock Name="ErrorText" Foreground="Red" IsVisible="False" Text="A megadott mappa nem létezik."/>
         <Button Content="Mentés és alkalmazás" HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Center" Click="SaveButton_Click"/>

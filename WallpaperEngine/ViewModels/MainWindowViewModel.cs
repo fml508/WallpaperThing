@@ -24,6 +24,8 @@ namespace WallpaperEngine.ViewModels
         public AppSettings Settings { get; } = AppSettings.Load();
         public int TargetWidth { get; set; } = 1920;
 
+        public bool IsPaused { get; private set; }
+
         public MainWindowViewModel()
         {
             _timer.Tick += (_, _) => Next();
@@ -36,7 +38,14 @@ namespace WallpaperEngine.ViewModels
             LoadFiles();
             _index = 0;
             Next();
-            _timer.Start();
+            if (!IsPaused) _timer.Start();
+        }
+
+        public void TogglePause()
+        {
+            IsPaused = !IsPaused;
+            if (IsPaused) _timer.Stop();
+            else _timer.Start();
         }
 
         public async void Next()
