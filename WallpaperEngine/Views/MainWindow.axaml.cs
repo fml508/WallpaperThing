@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Animation;
 using Avalonia.Controls;
@@ -21,7 +23,7 @@ namespace WallpaperEngine.Views
         private readonly LibVLC? _libVlc;
         private readonly MediaPlayer? _player;
         private Task _videoQueue = Task.CompletedTask;
-        private Bitmap? _bitmap;
+        private CancellationTokenSource? _transition;
         private int _request;
 
         public MainWindow()
@@ -108,23 +110,43 @@ namespace WallpaperEngine.Views
             await Task.WhenAny(_videoQueue, Task.Delay(3000));
             if (_videoQueue.IsCompleted)
                 _player?.Dispose();
+            SetImage(null, null);
             Close();
-            _bitmap?.Dispose();
         }
 
         private async void SetImage(Bitmap? bitmap, IPageTransition? transition)
         {
-            var old = _bitmap;
-            _bitmap = bitmap;
+            _transition?.Cancel();
+            var current = new CancellationTokenSource();
+            _transition = current;
 
-            ImageLayer.PageTransition = transition;
-            ImageLayer.Content = bitmap == null
-                ? null
-                : new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
+            while (ImageLayer.Children.Count > 1)
+                RemoveImage((Image)ImageLayer.Children[0]);
+
+            var old = ImageLayer.Children.OfType<Image>().FirstOrDefault();
+
+            if (bitmap == null)
+            {
+                if (old != null) RemoveImage(old);
+                return;
+            }
+
+            var next = new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
+            ImageLayer.Children.Add(next);
 
             if (old == null) return;
-            await Task.Delay(Duration * 2);
-            old.Dispose();
+
+            if (transition != null)
+                await transition.Start(old, next, true, current.Token);
+
+            if (!current.IsCancellationRequested)
+                RemoveImage(old);
+        }
+
+        private void RemoveImage(Image image)
+        {
+            ImageLayer.Children.Remove(image);
+            (image.Source as Bitmap)?.Dispose();
         }
 
         private void Play(string file)

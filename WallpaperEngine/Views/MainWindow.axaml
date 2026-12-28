@@ -9,9 +9,7 @@
         CanResize="False"
         Background="Black">
 	<Grid>
-		<TransitioningContentControl Name="ImageLayer"
-                                     HorizontalContentAlignment="Stretch"
-                                     VerticalContentAlignment="Stretch"/>
+		<Panel Name="ImageLayer" ClipToBounds="True"/>
 		<views:VideoHost x:Name="VideoLayer" IsVisible="False"/>
 	</Grid>
 </Window>
