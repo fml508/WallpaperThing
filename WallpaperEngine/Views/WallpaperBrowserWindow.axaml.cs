@@ -4,12 +4,16 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Interactivity;
 using WallpaperEngine.Models.WallpaperSources;
 using WallpaperEngine.Services.WallpaperSources;
-using WallpaperEngine.Services.WallpaperSources.Sources;
 using WallpaperEngine.ViewModels;
 
 namespace WallpaperEngine.Views;
@@ -24,6 +28,8 @@ public partial class WallpaperBrowserWindow : Window
     private string? _downloadedPath;
     private bool _closed;
     private bool _busy;
+    private SourcePreferences? _sourcePreferences;
+    private DispatcherTimer? _previewTimer;
 
     public WallpaperBrowserWindow()
     {
@@ -34,14 +40,23 @@ public partial class WallpaperBrowserWindow : Window
     {
         _main = main;
         var http = new WallpaperHttpClient();
-        var sources = new IWallpaperSource[] { new MoeWallsSource(http), new MotionBgsSource(http) };
-        _browser = new WallpaperBrowserViewModel(http, new WallpaperSourceManager(sources));
+        var sources = WallpaperSourceRegistry.Create(http);
+        _sourcePreferences = new SourcePreferences();
+        var enabled = sources.Where(_sourcePreferences.IsEnabled).Select(s => s.Id);
+        _browser = new WallpaperBrowserViewModel(http, new WallpaperSourceManager(sources, enabled));
         ResultsList.ItemsSource = _browser.Cards;
-        SourceBox.ItemsSource = new[] { "Minden forrás" }.Concat(sources.Select(x => x.Name)).ToArray();
-        SourceBox.SelectedIndex = 0;
+        BuildSourceSettings();
+        RefreshSourceBox();
+        if (_sourcePreferences.LoadError != null) StatusText.Text = _sourcePreferences.LoadError;
+        UpdateControls();
         FolderText.Text = main.Settings.FolderPath;
+        _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        _previewTimer.Tick += (_, _) => RefreshViewport();
+        _previewTimer.Start();
         Closed += (_, _) =>
         {
+            _previewTimer?.Stop();
+            _browser?.StopPreviews();
             _closed = true;
             _operation?.Cancel();
             if (!_busy) _browser?.Dispose();
@@ -53,6 +68,50 @@ public partial class WallpaperBrowserWindow : Window
         };
     }
 
+    private void BuildSourceSettings()
+    {
+        foreach (var source in _browser!.Sources)
+        {
+            var row = new WrapPanel { Orientation = Orientation.Horizontal };
+            var toggle = new CheckBox { Content = source.Name, IsChecked = _browser.IsSourceEnabled(source.Id),
+                MinWidth = 130, VerticalAlignment = VerticalAlignment.Center };
+            toggle.Click += (_, _) =>
+            {
+                if (_busy || _closed) return;
+                ResultsList.SelectedItem = null;
+                _browser.SetSourceEnabled(source.Id, toggle.IsChecked == true);
+                RefreshSourceBox();
+                StatusText.Text = "Forrásbeállítás módosítva. Indíts új keresést.";
+                try { _sourcePreferences!.SetEnabled(source, toggle.IsChecked == true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                { StatusText.Text = "A beállítás csak ebben a munkamenetben érvényes: " + ex.Message; }
+                UpdateControls();
+            };
+            row.Children.Add(toggle);
+            foreach (var link in source.PolicyLinks)
+            {
+                var button = new Button { Content = link.Label, Margin = new Avalonia.Thickness(3, 0, 0, 0) };
+                button.Click += (_, _) => OpenPolicyLink(source, link);
+                row.Children.Add(button);
+            }
+            SourceSettingsPanel.Children.Add(row);
+        }
+    }
+
+    private void OpenPolicyLink(IWallpaperSource source, SourcePolicyLink link)
+    {
+        if (!WallpaperHttpClient.IsAllowed(link.Uri, source.AllowedDomains)) return;
+        try { Process.Start(new ProcessStartInfo(link.Uri.AbsoluteUri) { UseShellExecute = true }); }
+        catch (Exception ex) { StatusText.Text = ex.Message; }
+    }
+
+    private void RefreshSourceBox()
+    {
+        SourceBox.ItemsSource = new[] { "Minden aktív forrás" }
+            .Concat(_browser!.EnabledSources.Select(s => s.Name)).ToArray();
+        SourceBox.SelectedIndex = 0;
+    }
+
     public async Task CloseAndDrainAsync()
     {
         var task = _operationDone?.Task;
@@ -62,11 +121,63 @@ public partial class WallpaperBrowserWindow : Window
 
     private async void QueryBox_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && !_busy) { e.Handled = true; await SearchAsync(true); }
+        if (e.Key == Key.Enter && !_busy && _browser?.EnabledSources.Count > 0) { e.Handled = true; await SearchAsync(true); }
     }
     private async void Search_Click(object? sender, RoutedEventArgs e) => await SearchAsync(true);
     private async void More_Click(object? sender, RoutedEventArgs e) => await SearchAsync(false);
-    private void Cancel_Click(object? sender, RoutedEventArgs e) => _operation?.Cancel();
+    private void Cancel_Click(object? sender, RoutedEventArgs e)
+    {
+        _operation?.Cancel();
+        _browser?.StopPreviews();
+        UpdateControls();
+    }
+
+    private void RetryPreviews_Click(object? sender, RoutedEventArgs e)
+    {
+        _browser?.RetryPreviews();
+        RefreshViewport();
+    }
+
+    // Rectangles are relative to the actual scroll viewport, not to the
+    // entire WrapPanel, so offscreen cards do not trigger downloads.
+    private void RefreshViewport()
+    {
+        if (_browser == null || _closed) return;
+        if (!_busy)
+        {
+            if (!IsVisible || WindowState == Avalonia.Controls.WindowState.Minimized)
+                _browser.UpdateViewport(Array.Empty<WallpaperCard>());
+            else if (_browser.Cards.Count > 0)
+            {
+                var viewport = ResultsList.GetVisualDescendants().OfType<ScrollContentPresenter>().FirstOrDefault();
+                if (viewport != null && viewport.Bounds.Width > 0 && viewport.Bounds.Height > 0)
+                {
+                    var containers = ResultsList.GetRealizedContainers().OfType<ListBoxItem>().ToArray();
+                    // WrapPanel is non-virtualizing; fall back to actual visual
+                    // containers if a theme does not expose them via the generator.
+                    if (containers.Length == 0)
+                        containers = viewport.GetVisualDescendants().OfType<ListBoxItem>().ToArray();
+                    var visible = containers
+                        .Select(container => (Card: container.DataContext as WallpaperCard ?? container.Content as WallpaperCard,
+                            Position: container.TranslatePoint(new Point(0, 0), viewport),
+                            Width: container.Bounds.Width, Height: container.Bounds.Height))
+                        .Where(x => x.Card != null && x.Position.HasValue && x.Width > 0 && x.Height > 0)
+                        .Where(x => x.Position!.Value.X < viewport.Bounds.Width &&
+                            x.Position.Value.X + x.Width > 0 && x.Position.Value.Y < viewport.Bounds.Height + 240 &&
+                            x.Position.Value.Y + x.Height > 0)
+                        .OrderBy(x => x.Position!.Value.Y >= viewport.Bounds.Height ? 1 : 0)
+                        .ThenBy(x => x.Position!.Value.Y).ThenBy(x => x.Position!.Value.X)
+                        .Select(x => x.Card!).ToArray();
+                    _browser.UpdateViewport(visible);
+                }
+            }
+        }
+        var previewMessage = _browser.PreviewSummary;
+        if (PreviewStatusText.Text != previewMessage) PreviewStatusText.Text = previewMessage;
+        PreviewStatusText.IsVisible = !string.IsNullOrEmpty(previewMessage);
+        CancelButton.IsEnabled = _busy || _browser.CanCancelPreviews;
+        RetryPreviewsButton.IsEnabled = !_busy && _browser.Cards.Count > 0;
+    }
 
     private Task SearchAsync(bool reset) => RunAsync(async ct =>
     {
@@ -75,7 +186,8 @@ public partial class WallpaperBrowserWindow : Window
         {
             ResultsList.SelectedItem = null;
             var index = SourceBox.SelectedIndex - 1;
-            var sourceId = index >= 0 && index < browser.Sources.Count ? browser.Sources[index].Id : null;
+            var enabled = browser.EnabledSources;
+            var sourceId = index >= 0 && index < enabled.Count ? enabled[index].Id : null;
             browser.Reset((QueryBox.Text ?? "").Trim(), sourceId);
         }
         StatusText.Text = "Találatok lekérése…";
@@ -164,6 +276,7 @@ public partial class WallpaperBrowserWindow : Window
     {
         if (_browser == null || _busy || _closed) return;
         _busy = true;
+        _browser.SetForegroundBusy(true);
         using var cts = new CancellationTokenSource();
         _operation = cts;
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -191,6 +304,7 @@ public partial class WallpaperBrowserWindow : Window
             _operation = null;
             _operationDone = null;
             _busy = false;
+            _browser.SetForegroundBusy(false);
             if (_closed) _browser.Dispose();
             else
             {
@@ -204,12 +318,14 @@ public partial class WallpaperBrowserWindow : Window
     private void UpdateControls()
     {
         if (_browser == null || _closed) return;
-        SearchButton.IsEnabled = !_busy;
+        SearchButton.IsEnabled = !_busy && _browser.EnabledSources.Count > 0;
+        SourceSettingsPanel.IsEnabled = !_busy;
         QueryBox.IsEnabled = !_busy;
         SourceBox.IsEnabled = !_busy;
         ResultsList.IsEnabled = !_busy;
         MoreButton.IsEnabled = !_busy && _browser.CanLoadMore;
-        CancelButton.IsEnabled = _busy;
+        CancelButton.IsEnabled = _busy || _browser.CanCancelPreviews;
+        RetryPreviewsButton.IsEnabled = !_busy && _browser.Cards.Count > 0;
         OriginalButton.IsEnabled = !_busy && _selected != null;
         OptionsButton.IsEnabled = !_busy && _selected != null;
         QualityBox.IsEnabled = !_busy && QualityBox.ItemsSource != null;

@@ -89,6 +89,8 @@ try
 }
 finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
 Console.WriteLine($"{passed} checks passed.");
+await V240Checks.RunAsync();
+await PreviewOptimizationChecks.RunAsync();
 
 sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
 {

@@ -15,6 +15,13 @@ public sealed class MoeWallsSource(WallpaperHttpClient http) : IWallpaperSource
     public string Name => "MoeWalls";
     public Uri HomeUri { get; } = new("https://moewalls.com/");
     public IReadOnlyList<string> AllowedDomains { get; } = new[] { "moewalls.com" };
+    public bool EnabledByDefault => true;
+    public IReadOnlyList<SourcePolicyLink> PolicyLinks { get; } = new SourcePolicyLink[]
+    {
+        new("ÁSZF", new Uri("https://moewalls.com/terms-of-service/")),
+        new("Szerzői jog", new Uri("https://moewalls.com/disclaimer/")),
+        new("Adatvédelem", new Uri("https://moewalls.com/privacy-policy/")),
+    };
     public Uri BuildSearchUri(string query) => new(HomeUri,
         string.IsNullOrWhiteSpace(query) ? "" : "?s=" + Uri.EscapeDataString(query.Trim()));
 

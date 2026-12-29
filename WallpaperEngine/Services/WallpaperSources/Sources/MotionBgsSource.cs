@@ -15,6 +15,12 @@ public sealed class MotionBgsSource(WallpaperHttpClient http) : IWallpaperSource
     public string Name => "MotionBGS";
     public Uri HomeUri { get; } = new("https://motionbgs.com/");
     public IReadOnlyList<string> AllowedDomains { get; } = new[] { "motionbgs.com" };
+    public bool EnabledByDefault => true;
+    public IReadOnlyList<SourcePolicyLink> PolicyLinks { get; } = new SourcePolicyLink[]
+    {
+        new("Adatvédelem (külön ÁSZF nem található)", new Uri("https://motionbgs.com/page/privacy")),
+        new("DMCA", new Uri("https://motionbgs.com/page/dmca")),
+    };
     public Uri BuildSearchUri(string query) => new(HomeUri,
         string.IsNullOrWhiteSpace(query) ? "4k/" : "search?q=" + Uri.EscapeDataString(query.Trim()));
 

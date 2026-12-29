@@ -13,11 +13,22 @@
                 <ComboBox Grid.Column="1" Name="SourceBox" HorizontalAlignment="Stretch"/>
                 <Button Grid.Column="2" Name="SearchButton" Content="Keresés" Click="Search_Click"/>
             </Grid>
+            <Expander Header="Források és felhasználási feltételek" IsExpanded="False">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="A bekapcsolt források kereshetők. DesktopHut alapból kikapcsolt; a felhasználási feltételek tisztázása után engedélyezhető."
+                               TextWrapping="Wrap" FontSize="12" Opacity="0.8"/>
+                    <StackPanel Name="SourceSettingsPanel" Spacing="5"/>
+                </StackPanel>
+            </Expander>
         </StackPanel>
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <TextBlock Name="StatusText" Text="Keresés indítása a kiválasztott forrásokon." TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
+                <TextBlock Name="StatusText" Text="Keresés indítása a kiválasztott forrásokon." TextWrapping="Wrap"/>
+                <TextBlock Name="PreviewStatusText" TextWrapping="Wrap" FontSize="12" Opacity="0.8" IsVisible="False"/>
+            </StackPanel>
             <Button Grid.Column="1" Name="MoreButton" Content="További találatok" Click="More_Click" IsEnabled="False"/>
-            <Button Grid.Column="2" Name="CancelButton" Content="Mégse" Click="Cancel_Click" IsEnabled="False"/>
+            <Button Grid.Column="2" Name="RetryPreviewsButton" Content="Előnézetek újra" Click="RetryPreviews_Click" IsEnabled="False"/>
+            <Button Grid.Column="3" Name="CancelButton" Content="Mégse" Click="Cancel_Click" IsEnabled="False"/>
         </Grid>
         <Grid Grid.Row="2" ColumnDefinitions="*,280" ColumnSpacing="14">
             <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="8">
@@ -31,7 +42,7 @@
                             <StackPanel Width="206" Spacing="6" Margin="4">
                                 <Border Background="#25303D" CornerRadius="6" Height="116" ClipToBounds="True">
                                     <Grid>
-                                        <TextBlock Text="Nincs előnézet" Foreground="#A8B4C0" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12"/>
+                                        <TextBlock Text="{Binding PreviewStatus}" TextWrapping="Wrap" TextAlignment="Center" Margin="8" Foreground="#A8B4C0" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12"/>
                                         <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
                                     </Grid>
                                 </Border>
