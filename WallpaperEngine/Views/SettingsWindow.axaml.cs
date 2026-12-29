@@ -27,6 +27,12 @@ namespace WallpaperEngine.Views
             IntervalNumeric.Value = mainVm.Settings.IntervalSeconds;
             ShuffleCheckBox.IsChecked = mainVm.Settings.Shuffle;
             PerMonitorCheckBox.IsChecked = mainVm.Settings.DifferentPerMonitor;
+            MutedCheckBox.IsChecked = mainVm.Settings.Muted;
+            ForegroundMuteCheckBox.IsChecked = mainVm.Settings.ForegroundMute;
+            ForegroundSlideshowCheckBox.IsChecked = mainVm.Settings.ForegroundSlideshow;
+            FullscreenSlideshowCheckBox.IsChecked = mainVm.Settings.FullscreenSlideshow;
+            FullscreenStopVideoCheckBox.IsChecked = mainVm.Settings.FullscreenStopVideo;
+            FullscreenAllCheckBox.IsChecked = mainVm.Settings.FullscreenAllMonitors;
             TransitionComboBox.ItemsSource = new[]
             {
                 "Nincs", "Áttűnés", "Csúsztatás", "Függőleges csúsztatás", "3D forgatás", "Véletlenszerű"
@@ -59,6 +65,12 @@ namespace WallpaperEngine.Views
                 _mainVm.Settings.Shuffle = ShuffleCheckBox.IsChecked == true;
                 _mainVm.Settings.DifferentPerMonitor = PerMonitorCheckBox.IsChecked == true;
                 _mainVm.Settings.Transition = TransitionComboBox.SelectedItem as string ?? "Áttűnés";
+                _mainVm.Settings.Muted = MutedCheckBox.IsChecked == true;
+                _mainVm.Settings.ForegroundMute = ForegroundMuteCheckBox.IsChecked == true;
+                _mainVm.Settings.ForegroundSlideshow = ForegroundSlideshowCheckBox.IsChecked == true;
+                _mainVm.Settings.FullscreenSlideshow = FullscreenSlideshowCheckBox.IsChecked == true;
+                _mainVm.Settings.FullscreenStopVideo = FullscreenStopVideoCheckBox.IsChecked == true;
+                _mainVm.Settings.FullscreenAllMonitors = FullscreenAllCheckBox.IsChecked == true;
                 _mainVm.Settings.Save();
                 _mainVm.Start();
             }

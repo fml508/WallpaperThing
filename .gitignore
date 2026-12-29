@@ -10,3 +10,5 @@ publish/
 *.patch
 *.zip
 *.exe
+*.ps1
+*.csv

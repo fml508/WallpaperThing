@@ -2,8 +2,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="WallpaperEngine.Views.SettingsWindow"
         Title="Beállítások"
-        Width="440" SizeToContent="Height" CanResize="False"
+        Width="440" SizeToContent="Height" MaxHeight="700" CanResize="False"
         WindowStartupLocation="CenterScreen">
+    <ScrollViewer>
     <StackPanel Margin="20" Spacing="10">
         <TextBlock Text="Média mappa:" FontWeight="Bold"/>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -16,9 +17,18 @@
         <CheckBox Name="PerMonitorCheckBox" Content="Minden monitoron másik háttér"/>
         <TextBlock Text="Átmenet (képeknél):" FontWeight="Bold"/>
         <ComboBox Name="TransitionComboBox" HorizontalAlignment="Stretch"/>
+        <CheckBox Name="MutedCheckBox" Content="Videó némítása"/>
+        <TextBlock Text="Ha program van előtérben:" FontWeight="Bold"/>
+        <CheckBox Name="ForegroundMuteCheckBox" Content="Videó elnémítása"/>
+        <CheckBox Name="ForegroundSlideshowCheckBox" Content="Háttérképek váltakozzanak"/>
+        <TextBlock Text="Ha teljes képernyős program fut:" FontWeight="Bold"/>
+        <CheckBox Name="FullscreenSlideshowCheckBox" Content="Háttérképek váltakozzanak"/>
+        <CheckBox Name="FullscreenStopVideoCheckBox" Content="Videó megállítása"/>
+        <CheckBox Name="FullscreenAllCheckBox" Content="Minden monitorra vonatkozzon (nem csak az érintettre)"/>
         <CheckBox Name="AutoStartCheckBox" Content="Indítás a Windowszal"/>
         <TextBlock Name="ErrorText" Foreground="Red" IsVisible="False" Text="A megadott mappa nem létezik."/>
         <Button Content="Mentés és alkalmazás" HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Center" Click="SaveButton_Click"/>
     </StackPanel>
+    </ScrollViewer>
 </Window>

@@ -18,6 +18,7 @@ namespace WallpaperEngine.ViewModels
 
         private readonly DispatcherTimer _timer = new();
         private readonly DispatcherTimer _screenTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+        private readonly DispatcherTimer _stateTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
         private readonly List<MainWindow> _windows = new();
         private readonly Window _probe = new();
         private readonly LibVLC _libVlc;
@@ -33,9 +34,10 @@ namespace WallpaperEngine.ViewModels
         public MainWindowViewModel()
         {
             Core.Initialize();
-            _libVlc = new LibVLC("--no-audio", "--no-video-title-show", "--no-osd");
+            _libVlc = new LibVLC("--no-video-title-show", "--no-osd");
 
-            _timer.Tick += (_, _) => Next();
+            _timer.Tick += (_, _) => Next(force: false);
+            _stateTimer.Tick += (_, _) => ApplyState();
             _screenTimer.Tick += async (_, _) => await RebuildWindowsAsync();
             _probe.Screens.Changed += (_, _) =>
             {
@@ -58,6 +60,28 @@ namespace WallpaperEngine.ViewModels
             _index = 0;
             Next();
             if (!IsPaused) _timer.Start();
+            _stateTimer.Start();
+        }
+
+        // A teljes kepernyos es eloterben levo programok szabalyai, monitoronkent
+        private void ApplyState()
+        {
+            if (_rebuilding || !OperatingSystem.IsWindows()) return;
+
+            bool foreground = ForegroundMonitor.IsProgramInForeground();
+            var covered = _windows.Select(w => ForegroundMonitor.IsFullscreenOn(w.ScreenBounds)).ToArray();
+            bool any = covered.Contains(true);
+
+            for (int i = 0; i < _windows.Count; i++)
+            {
+                bool fullscreen = Settings.FullscreenAllMonitors ? any : covered[i];
+
+                _windows[i].SlideshowBlocked = (fullscreen && !Settings.FullscreenSlideshow)
+                    || (foreground && !Settings.ForegroundSlideshow);
+                _windows[i].ApplyVideoState(
+                    pause: IsPaused || (fullscreen && Settings.FullscreenStopVideo),
+                    mute: foreground && Settings.ForegroundMute);
+            }
         }
 
         public void TogglePause()
@@ -66,13 +90,13 @@ namespace WallpaperEngine.ViewModels
             if (IsPaused) _timer.Stop();
             else _timer.Start();
 
-            foreach (var window in _windows)
-                window.SetPaused(IsPaused);
+            ApplyState();
         }
 
-        public void Next()
+        public void Next(bool force = true)
         {
             if (_rebuilding) return;
+            if (!force && _windows.Count > 0 && _windows.All(w => w.SlideshowBlocked)) return;
 
             if (_index >= _files.Length)
             {
@@ -87,7 +111,9 @@ namespace WallpaperEngine.ViewModels
                 if (Settings.DifferentPerMonitor)
                     file = _files[(_index + i) % _files.Length];
 
-                _windows[i].ShowMedia(file, Settings.Transition);
+                // Csak az elso ablak kap hangot, kulonben tobb monitoron visszhangozna
+                if (force || !_windows[i].SlideshowBlocked)
+                    _windows[i].ShowMedia(file, Settings.Transition, i == 0 && !Settings.Muted);
             }
 
             _index += Settings.DifferentPerMonitor ? Math.Max(1, _windows.Count) : 1;
@@ -97,6 +123,7 @@ namespace WallpaperEngine.ViewModels
         {
             _timer.Stop();
             _screenTimer.Stop();
+            _stateTimer.Stop();
             await CloseWindowsAsync();
             _libVlc.Dispose();
             if (OperatingSystem.IsWindows())

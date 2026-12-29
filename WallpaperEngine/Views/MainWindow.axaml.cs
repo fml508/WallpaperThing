@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -25,6 +26,10 @@ namespace WallpaperEngine.Views
         private Task _videoQueue = Task.CompletedTask;
         private CancellationTokenSource? _transition;
         private int _request;
+
+        public bool SlideshowBlocked { get; set; }
+
+        public PixelRect ScreenBounds => _screen?.Bounds ?? default;
 
         public MainWindow()
         {
@@ -62,7 +67,7 @@ namespace WallpaperEngine.Views
                 Hide();
         }
 
-        public async void ShowMedia(string file, string transition)
+        public async void ShowMedia(string file, string transition, bool audio)
         {
             int request = ++_request;
 
@@ -70,7 +75,7 @@ namespace WallpaperEngine.Views
             {
                 SetImage(null, null);
                 VideoLayer.IsVisible = true;
-                Enqueue(() => Play(file));
+                Enqueue(() => Play(file, audio));
                 return;
             }
 
@@ -101,7 +106,21 @@ namespace WallpaperEngine.Views
             }
         }
 
-        public void SetPaused(bool paused) => Enqueue(() => _player?.SetPause(paused));
+        public void ApplyVideoState(bool pause, bool mute)
+        {
+            // Ha meg fut egy lejatszasi muvelet, a kovetkezo ellenorzes potolja
+            if (!_videoQueue.IsCompleted) return;
+
+            Enqueue(() =>
+            {
+                if (_player == null) return;
+
+                if (pause && _player.State == VLCState.Playing) _player.SetPause(true);
+                else if (!pause && _player.State == VLCState.Paused) _player.SetPause(false);
+
+                if (_player.State == VLCState.Playing && _player.Mute != mute) _player.Mute = mute;
+            });
+        }
 
         public async Task ShutdownAsync()
         {
@@ -149,12 +168,14 @@ namespace WallpaperEngine.Views
             (image.Source as Bitmap)?.Dispose();
         }
 
-        private void Play(string file)
+        private void Play(string file, bool audio)
         {
             if (_player == null || _libVlc == null) return;
 
             using var media = new Media(_libVlc, file, FromType.FromPath);
             media.AddOption(":input-repeat=65535");
+            if (!audio)
+                media.AddOption(":no-audio");
             if (file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
                 media.AddOption(":demux=avformat");
             _player.Play(media);

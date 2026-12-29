@@ -13,6 +13,13 @@ namespace WallpaperEngine.Services
         public bool DifferentPerMonitor { get; set; }
         public string Transition { get; set; } = "Áttűnés";
 
+        public bool Muted { get; set; } = true;
+        public bool ForegroundMute { get; set; } = true;
+        public bool ForegroundSlideshow { get; set; } = true;
+        public bool FullscreenSlideshow { get; set; }
+        public bool FullscreenStopVideo { get; set; } = true;
+        public bool FullscreenAllMonitors { get; set; }
+
         private static string FilePath => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "WallpaperThing", "settings.json");
