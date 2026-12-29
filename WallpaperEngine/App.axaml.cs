@@ -47,6 +47,16 @@ namespace WallpaperEngine
 
         private MainWindowViewModel? _wallpapers;
         private SettingsWindow? _settingsWindow;
+        private WallpaperBrowserWindow? _browserWindow;
+
+        private void WallpaperBrowser_Clicked(object? sender, System.EventArgs e)
+        {
+            if (_wallpapers == null) return;
+            if (_browserWindow != null) { _browserWindow.Activate(); return; }
+            _browserWindow = new WallpaperBrowserWindow(_wallpapers);
+            _browserWindow.Closed += (_, _) => _browserWindow = null;
+            _browserWindow.Show();
+        }
 
         private void Next_Clicked(object? sender, System.EventArgs e)
         {
@@ -81,6 +91,8 @@ namespace WallpaperEngine
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
+                if (_browserWindow != null)
+                    await _browserWindow.CloseAndDrainAsync();
                 if (_wallpapers != null)
                     await _wallpapers.ShutdownAsync();
                 desktop.Shutdown();

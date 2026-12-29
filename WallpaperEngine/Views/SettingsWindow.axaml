@@ -18,13 +18,40 @@
         <TextBlock Text="Átmenet (képeknél):" FontWeight="Bold"/>
         <ComboBox Name="TransitionComboBox" HorizontalAlignment="Stretch"/>
         <CheckBox Name="MutedCheckBox" Content="Videó némítása"/>
-        <TextBlock Text="Ha program van előtérben:" FontWeight="Bold"/>
-        <CheckBox Name="ForegroundMuteCheckBox" Content="Videó elnémítása"/>
-        <CheckBox Name="ForegroundSlideshowCheckBox" Content="Háttérképek váltakozzanak"/>
-        <TextBlock Text="Ha teljes képernyős program fut:" FontWeight="Bold"/>
-        <CheckBox Name="FullscreenSlideshowCheckBox" Content="Háttérképek váltakozzanak"/>
-        <CheckBox Name="FullscreenStopVideoCheckBox" Content="Videó megállítása"/>
-        <CheckBox Name="FullscreenAllCheckBox" Content="Minden monitorra vonatkozzon (nem csak az érintettre)"/>
+        <TextBlock Text="Lejátszás" FontWeight="Bold"/>
+        <TextBlock Text="Másik alkalmazás előtérben:"/>
+        <ComboBox Name="ForegroundBox" HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="Fut tovább"/>
+            <ComboBoxItem Content="Némítás"/>
+            <ComboBoxItem Content="Szünet"/>
+            <ComboBoxItem Content="Leállítás (memória felszabadítása)"/>
+        </ComboBox>
+        <TextBlock Text="Másik alkalmazás teljes méretben:"/>
+        <ComboBox Name="MaximizedBox" HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="Fut tovább"/>
+            <ComboBoxItem Content="Némítás"/>
+            <ComboBoxItem Content="Szünet"/>
+            <ComboBoxItem Content="Leállítás (memória felszabadítása)"/>
+        </ComboBox>
+        <TextBlock Text="Másik alkalmazás teljes képernyőn:"/>
+        <ComboBox Name="FullscreenBox" HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="Fut tovább"/>
+            <ComboBoxItem Content="Némítás"/>
+            <ComboBoxItem Content="Szünet"/>
+            <ComboBoxItem Content="Leállítás (memória felszabadítása)"/>
+        </ComboBox>
+        <TextBlock Text="Másik alkalmazás hangot játszik le:"/>
+        <ComboBox Name="AudioBox" HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="Fut tovább"/>
+            <ComboBoxItem Content="Némítás"/>
+        </ComboBox>
+        <TextBlock Text="Kijelző alvó állapotban:"/>
+        <ComboBox Name="DisplayBox" HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="Fut tovább"/>
+            <ComboBoxItem Content="Szünet"/>
+            <ComboBoxItem Content="Leállítás (memória felszabadítása)"/>
+        </ComboBox>
+        <CheckBox Name="FullscreenAllCheckBox" Content="Teljes méret / képernyő: minden monitorra vonatkozzon"/>
         <CheckBox Name="AutoStartCheckBox" Content="Indítás a Windowszal"/>
         <TextBlock Name="ErrorText" Foreground="Red" IsVisible="False" Text="A megadott mappa nem létezik."/>
         <Button Content="Mentés és alkalmazás" HorizontalAlignment="Stretch"

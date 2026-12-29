@@ -9,6 +9,9 @@ namespace WallpaperEngine.Views
 {
     public partial class SettingsWindow : Window
     {
+        private static readonly PlaybackAction[] DisplayActions =
+            { PlaybackAction.Run, PlaybackAction.Pause, PlaybackAction.Stop };
+
         private readonly MainWindowViewModel? _mainVm;
 
         public SettingsWindow()
@@ -28,10 +31,11 @@ namespace WallpaperEngine.Views
             ShuffleCheckBox.IsChecked = mainVm.Settings.Shuffle;
             PerMonitorCheckBox.IsChecked = mainVm.Settings.DifferentPerMonitor;
             MutedCheckBox.IsChecked = mainVm.Settings.Muted;
-            ForegroundMuteCheckBox.IsChecked = mainVm.Settings.ForegroundMute;
-            ForegroundSlideshowCheckBox.IsChecked = mainVm.Settings.ForegroundSlideshow;
-            FullscreenSlideshowCheckBox.IsChecked = mainVm.Settings.FullscreenSlideshow;
-            FullscreenStopVideoCheckBox.IsChecked = mainVm.Settings.FullscreenStopVideo;
+            ForegroundBox.SelectedIndex = (int)mainVm.Settings.OnForeground;
+            MaximizedBox.SelectedIndex = (int)mainVm.Settings.OnMaximized;
+            FullscreenBox.SelectedIndex = (int)mainVm.Settings.OnFullscreen;
+            AudioBox.SelectedIndex = (int)mainVm.Settings.OnAudio;
+            DisplayBox.SelectedIndex = System.Array.IndexOf(DisplayActions, mainVm.Settings.OnDisplayOff);
             FullscreenAllCheckBox.IsChecked = mainVm.Settings.FullscreenAllMonitors;
             TransitionComboBox.ItemsSource = new[]
             {
@@ -66,10 +70,11 @@ namespace WallpaperEngine.Views
                 _mainVm.Settings.DifferentPerMonitor = PerMonitorCheckBox.IsChecked == true;
                 _mainVm.Settings.Transition = TransitionComboBox.SelectedItem as string ?? "Áttűnés";
                 _mainVm.Settings.Muted = MutedCheckBox.IsChecked == true;
-                _mainVm.Settings.ForegroundMute = ForegroundMuteCheckBox.IsChecked == true;
-                _mainVm.Settings.ForegroundSlideshow = ForegroundSlideshowCheckBox.IsChecked == true;
-                _mainVm.Settings.FullscreenSlideshow = FullscreenSlideshowCheckBox.IsChecked == true;
-                _mainVm.Settings.FullscreenStopVideo = FullscreenStopVideoCheckBox.IsChecked == true;
+                _mainVm.Settings.OnForeground = (PlaybackAction)ForegroundBox.SelectedIndex;
+                _mainVm.Settings.OnMaximized = (PlaybackAction)MaximizedBox.SelectedIndex;
+                _mainVm.Settings.OnFullscreen = (PlaybackAction)FullscreenBox.SelectedIndex;
+                _mainVm.Settings.OnAudio = (PlaybackAction)AudioBox.SelectedIndex;
+                _mainVm.Settings.OnDisplayOff = DisplayActions[System.Math.Max(0, DisplayBox.SelectedIndex)];
                 _mainVm.Settings.FullscreenAllMonitors = FullscreenAllCheckBox.IsChecked == true;
                 _mainVm.Settings.Save();
                 _mainVm.Start();

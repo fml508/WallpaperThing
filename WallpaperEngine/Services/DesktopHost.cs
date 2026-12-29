@@ -58,6 +58,12 @@ namespace WallpaperEngine.Services
         [DllImport("user32.dll")]
         public static extern bool IsWindow(IntPtr hWnd);
 
+        [DllImport("user32.dll")]
+        static extern bool ShowWindow(IntPtr hWnd, int command);
+
+        // SW_SHOWNA / SW_HIDE: nem veszi el a fokuszt
+        public static void SetVisible(IntPtr hwnd, bool visible) => ShowWindow(hwnd, visible ? 8 : 0);
+
         // Az Explorer ujrainditasa kozben nincs Progman ablak
         public static bool IsShellRunning() => FindWindow("Progman", null) != IntPtr.Zero;
 

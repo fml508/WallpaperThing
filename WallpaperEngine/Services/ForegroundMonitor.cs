@@ -26,10 +26,10 @@ namespace WallpaperEngine.Services
         // Masik program van-e eloterben (nem az asztal, talca vagy a sajat ablakunk)
         public static bool IsProgramInForeground() => IsProgram(GetForegroundWindow());
 
-        // Lefedi-e valamelyik program ablaka a teljes monitort
-        public static bool IsFullscreenOn(PixelRect screen)
+        // Van-e a monitoron maximalizalt, illetve teljes kepernyos programablak
+        public static (bool Maximized, bool Fullscreen) Scan(PixelRect screen)
         {
-            bool found = false;
+            bool maximized = false, fullscreen = false;
             EnumWindows((hWnd, _) =>
             {
                 if (!IsProgram(hWnd) || !GetWindowRect(hWnd, out Rect r)) return true;
@@ -37,14 +37,20 @@ namespace WallpaperEngine.Services
                 // WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE: atlatszo retegek (overlay)
                 if ((GetWindowLong(hWnd, -20) & 0x080000A0) != 0) return true;
 
-                // A maximalizalt, cimsoros ablak nem szamit (rejtett talcanal is lefedne a monitort)
-                if (IsZoomed(hWnd) && (GetWindowLong(hWnd, -16) & 0x00C00000) == 0x00C00000) return true;
-
-                found = r.Left <= screen.X && r.Top <= screen.Y
+                // Cimsoros, maximalizalt ablak: "teljes meret", rejtett talcanal is
+                if (IsZoomed(hWnd) && (GetWindowLong(hWnd, -16) & 0x00C00000) == 0x00C00000)
+                {
+                    int x = screen.X + screen.Width / 2, y = screen.Y + screen.Height / 2;
+                    maximized |= r.Left <= x && r.Right > x && r.Top <= y && r.Bottom > y;
+                }
+                else
+                {
+                    fullscreen |= r.Left <= screen.X && r.Top <= screen.Y
                         && r.Right >= screen.Right && r.Bottom >= screen.Bottom;
-                return !found;
+                }
+                return !(maximized && fullscreen);
             }, IntPtr.Zero);
-            return found;
+            return (maximized, fullscreen);
         }
 
         private static bool IsProgram(IntPtr hWnd)

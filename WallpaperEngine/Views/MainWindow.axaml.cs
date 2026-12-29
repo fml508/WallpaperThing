@@ -26,14 +26,21 @@ namespace WallpaperEngine.Views
         private Task _videoQueue = Task.CompletedTask;
         private CancellationTokenSource? _transition;
         private int _request;
-
         private IntPtr _hwnd;
         private bool _attached;
+        private string? _file;
+        private bool _audio;
+        private bool _released;
+
+        // Csak a videoQueue szalan hasznalt
+        private string? _playing;
+        private long _savedTime;
+        private long _seekTo;
 
         // Hamis, ha a csatolas nem sikerult, vagy az Explorer magaval vitte az ablakot
         public bool IsAlive => _attached && DesktopHost.IsWindow(_hwnd);
 
-        public bool SlideshowBlocked { get; set; }
+        public bool SlideshowBlocked { get; private set; }
 
         public PixelRect ScreenBounds => _screen?.Bounds ?? default;
 
@@ -77,9 +84,22 @@ namespace WallpaperEngine.Views
             }
         }
 
-        public async void ShowMedia(string file, string transition, bool audio)
+        public void ShowMedia(string file, string transition, bool audio)
         {
+            if (file == _file && audio == _audio) return;
+            _file = file;
+            _audio = audio;
+
+            // Leallitott allapotban csak megjegyezzuk, visszakapcsolaskor toltjuk be
+            if (!_released)
+                Load(transition);
+        }
+
+        private async void Load(string transition)
+        {
+            if (_file is not { } file) return;
             int request = ++_request;
+            bool audio = _audio;
 
             if (MainWindowViewModel.IsVideo(file))
             {
@@ -117,20 +137,61 @@ namespace WallpaperEngine.Views
             }
         }
 
-        public void ApplyVideoState(bool pause, bool mute)
+        public void Apply(PlaybackAction action)
         {
-            // Ha meg fut egy lejatszasi muvelet, a kovetkezo ellenorzes potolja
-            if (!_videoQueue.IsCompleted) return;
+            SlideshowBlocked = action >= PlaybackAction.Pause;
 
+            if (action == PlaybackAction.Stop)
+            {
+                if (!_released) Release();
+                return;
+            }
+            if (_released)
+            {
+                _released = false;
+                DesktopHost.SetVisible(_hwnd, true);
+                Load("Nincs");
+                return;
+            }
+
+            // Ha meg fut egy lejatszasi muvelet, a kovetkezo ellenorzes potolja
+            if (_file == null || !MainWindowViewModel.IsVideo(_file) || !_videoQueue.IsCompleted) return;
+
+            bool pause = action == PlaybackAction.Pause;
+            bool mute = action == PlaybackAction.Mute;
             Enqueue(() =>
             {
                 if (_player == null) return;
+
+                if (_player.State == VLCState.Playing && _seekTo > 0)
+                {
+                    _player.Time = _seekTo;
+                    _seekTo = 0;
+                }
 
                 if (pause && _player.State == VLCState.Playing) _player.SetPause(true);
                 else if (!pause && _player.State == VLCState.Paused) _player.SetPause(false);
 
                 if (_player.State == VLCState.Playing && _player.Mute != mute) _player.Mute = mute;
             });
+        }
+
+        // Dekoder, kep es ablak eldobasa: az eredeti Windows-hatter latszik
+        private void Release()
+        {
+            _released = true;
+            _request++;
+            Enqueue(() =>
+            {
+                if (_player == null) return;
+                if (_player.State is VLCState.Playing or VLCState.Paused)
+                    _savedTime = Math.Max(0, _player.Time);
+                _player.Stop();
+            });
+            SetImage(null, null);
+            VideoLayer.IsVisible = false;
+            DesktopHost.SetVisible(_hwnd, false);
+            GC.Collect();
         }
 
         public async Task ShutdownAsync()
@@ -183,12 +244,19 @@ namespace WallpaperEngine.Views
         {
             if (_player == null || _libVlc == null) return;
 
+            // Ugyanannal a fajlnal (hangvaltas, visszakapcsolas) onnan folytatjuk, ahol tartott
+            long startAt = 0;
+            if (file == _playing)
+                startAt = _player.State is VLCState.Playing or VLCState.Paused ? _player.Time : _savedTime;
+            _playing = file;
+
             using var media = new Media(_libVlc, file, FromType.FromPath);
             media.AddOption(":input-repeat=65535");
             if (!audio)
                 media.AddOption(":no-audio");
             if (file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
                 media.AddOption(":demux=avformat");
+            _seekTo = startAt;
             if (!_player.Play(media))
                 Log.Write($"A lejatszas nem indult el: {file}");
         }

@@ -1,0 +1,66 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:WallpaperEngine.ViewModels"
+        x:Class="WallpaperEngine.Views.WallpaperBrowserWindow"
+        Title="WallpaperThing – Online hátterek"
+        Width="1120" Height="750" MinWidth="780" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20" RowSpacing="12">
+        <StackPanel Spacing="6">
+            <TextBlock Text="Online hátterek" FontSize="26" FontWeight="SemiBold"/>
+            <Grid ColumnDefinitions="*,180,Auto" ColumnSpacing="10">
+                <TextBox Name="QueryBox" Watermark="Keresés… pl. forest, space, fantasy" KeyDown="QueryBox_KeyDown"/>
+                <ComboBox Grid.Column="1" Name="SourceBox" HorizontalAlignment="Stretch"/>
+                <Button Grid.Column="2" Name="SearchButton" Content="Keresés" Click="Search_Click"/>
+            </Grid>
+        </StackPanel>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Name="StatusText" Text="Keresés indítása a kiválasztott forrásokon." TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Name="MoreButton" Content="További találatok" Click="More_Click" IsEnabled="False"/>
+            <Button Grid.Column="2" Name="CancelButton" Content="Mégse" Click="Cancel_Click" IsEnabled="False"/>
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="*,280" ColumnSpacing="14">
+            <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="8">
+                <ListBox Name="ResultsList" SelectionChanged="Results_SelectionChanged" Padding="8"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WallpaperCard">
+                            <StackPanel Width="206" Spacing="6" Margin="4">
+                                <Border Background="#25303D" CornerRadius="6" Height="116" ClipToBounds="True">
+                                    <Grid>
+                                        <TextBlock Text="Nincs előnézet" Foreground="#A8B4C0" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12"/>
+                                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Height="42" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Subtitle}" Opacity="0.75" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+            <Border Grid.Column="1" Background="{DynamicResource SystemControlBackgroundAltMediumLowBrush}" CornerRadius="8" Padding="16">
+                <ScrollViewer>
+                    <StackPanel Spacing="10">
+                        <TextBlock Name="SelectedTitle" Text="Válassz egy hátteret" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Name="SelectedSource" TextWrapping="Wrap" Opacity="0.75"/>
+                        <Button Name="OriginalButton" Content="Eredeti oldal megnyitása" HorizontalAlignment="Stretch" Click="Original_Click" IsEnabled="False"/>
+                        <Button Name="OptionsButton" Content="Letöltési lehetőségek" HorizontalAlignment="Stretch" Click="Options_Click" IsEnabled="False"/>
+                        <ComboBox Name="QualityBox" HorizontalAlignment="Stretch" PlaceholderText="Minőség" SelectionChanged="Quality_SelectionChanged" IsEnabled="False"/>
+                        <Button Name="DownloadButton" Content="Letöltés a médiamappába" HorizontalAlignment="Stretch" Click="Download_Click" IsEnabled="False"/>
+                        <ProgressBar Name="DownloadProgressBar" Minimum="0" Maximum="100" IsVisible="False"/>
+                        <TextBlock Name="DownloadText" TextWrapping="Wrap" FontSize="12"/>
+                        <Button Name="ApplyButton" Content="Beállítás háttérnek" Click="Apply_Click" HorizontalAlignment="Stretch" IsEnabled="False"/>
+                        <TextBlock Text="Célmappa" FontWeight="SemiBold" Margin="0,10,0,0"/>
+                        <TextBlock Name="FolderText" TextWrapping="Wrap" FontSize="12"/>
+                        <TextBlock Text="A letöltés közvetlenül a kiválasztott forrásról történik. A program nem üzemeltet saját tartalomszervert." TextWrapping="Wrap" Opacity="0.65" FontSize="12"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+        <TextBlock Grid.Row="3" Text="A forrás kiválasztásával és a Keresés gombbal módosíthatod a találati listát." Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+    </Grid>
+</Window>

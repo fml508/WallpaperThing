@@ -21,7 +21,12 @@ namespace WallpaperEngine
 
             try
             {
-                Core.Initialize(EnsureVlcExtracted());
+                // A teljes projektben megmarad a beágyazott VLC; forrás-only ZIP esetén
+                // a már hivatkozott VideoLAN.LibVLC.Windows NuGet natív fájljai használhatók.
+                if (Assembly.GetExecutingAssembly().GetManifestResourceInfo("WallpaperEngine.libvlc.zip") != null)
+                    Core.Initialize(EnsureVlcExtracted());
+                else
+                    Core.Initialize();
                 BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
             }
             catch (Exception e)
