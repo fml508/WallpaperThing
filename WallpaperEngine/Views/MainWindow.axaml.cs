@@ -27,6 +27,12 @@ namespace WallpaperEngine.Views
         private CancellationTokenSource? _transition;
         private int _request;
 
+        private IntPtr _hwnd;
+        private bool _attached;
+
+        // Hamis, ha a csatolas nem sikerult, vagy az Explorer magaval vitte az ablakot
+        public bool IsAlive => _attached && DesktopHost.IsWindow(_hwnd);
+
         public bool SlideshowBlocked { get; set; }
 
         public PixelRect ScreenBounds => _screen?.Bounds ?? default;
@@ -62,9 +68,13 @@ namespace WallpaperEngine.Views
             Position = b.Position;
             Width = b.Width / _screen.Scaling;
             Height = b.Height / _screen.Scaling;
-            bool attached = DesktopHost.Attach(hwnd, b.X, b.Y, b.Width, b.Height);
-            if (!attached)
+            _hwnd = hwnd;
+            _attached = DesktopHost.Attach(hwnd, b.X, b.Y, b.Width, b.Height);
+            if (!_attached)
+            {
+                Log.Write($"Az asztalra csatolas sikertelen: {b}");
                 Hide();
+            }
         }
 
         public async void ShowMedia(string file, string transition, bool audio)
@@ -101,8 +111,9 @@ namespace WallpaperEngine.Views
                 }
                 SetImage(bitmap, CreateTransition(transition));
             }
-            catch (Exception)
+            catch (Exception e)
             {
+                Log.Write($"Nem sikerult betolteni: {file} ({e})");
             }
         }
 
@@ -178,7 +189,8 @@ namespace WallpaperEngine.Views
                 media.AddOption(":no-audio");
             if (file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
                 media.AddOption(":demux=avformat");
-            _player.Play(media);
+            if (!_player.Play(media))
+                Log.Write($"A lejatszas nem indult el: {file}");
         }
 
         private void Enqueue(Action action)
@@ -189,8 +201,9 @@ namespace WallpaperEngine.Views
                 {
                     action();
                 }
-                catch (Exception)
+                catch (Exception e)
                 {
+                    Log.Write($"Videomuvelet sikertelen: {e}");
                 }
             }, TaskScheduler.Default);
         }

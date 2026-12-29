@@ -33,7 +33,6 @@ namespace WallpaperEngine.ViewModels
 
         public MainWindowViewModel()
         {
-            Core.Initialize();
             _libVlc = new LibVLC("--no-video-title-show", "--no-osd");
 
             _timer.Tick += (_, _) => Next(force: false);
@@ -67,6 +66,17 @@ namespace WallpaperEngine.ViewModels
         private void ApplyState()
         {
             if (_rebuilding || !OperatingSystem.IsWindows()) return;
+
+            // Explorer-ujrainditas utan uj ablakok kellenek, amint ujra van asztal
+            if (_windows.Any(w => !w.IsAlive) && DesktopHost.IsShellRunning())
+            {
+                if (!_screenTimer.IsEnabled)
+                {
+                    Log.Write("A hatterablak elveszett, ujraepites");
+                    _screenTimer.Start();
+                }
+                return;
+            }
 
             bool foreground = ForegroundMonitor.IsProgramInForeground();
             var covered = _windows.Select(w => ForegroundMonitor.IsFullscreenOn(w.ScreenBounds)).ToArray();
@@ -170,6 +180,7 @@ namespace WallpaperEngine.ViewModels
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
+                Log.Write($"A mappa nem olvashato: {Settings.FolderPath} ({e.Message})");
                 _files = Array.Empty<string>();
             }
 

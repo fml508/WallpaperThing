@@ -55,6 +55,12 @@ namespace WallpaperEngine.Services
         const uint SWP_NOACTIVATE = 0x0010;
         const uint SWP_SHOWWINDOW = 0x0040;
 
+        [DllImport("user32.dll")]
+        public static extern bool IsWindow(IntPtr hWnd);
+
+        // Az Explorer ujrainditasa kozben nincs Progman ablak
+        public static bool IsShellRunning() => FindWindow("Progman", null) != IntPtr.Zero;
+
         public static bool Attach(IntPtr hwnd, int x, int y, int width, int height)
         {
             IntPtr progman = FindWindow("Progman", null);

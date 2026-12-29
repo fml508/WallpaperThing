@@ -37,6 +37,9 @@ namespace WallpaperEngine.Services
             }
             catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
             {
+                // Elso inditaskor meg nincs beallitasfajl, ez nem hiba
+                if (e is not (FileNotFoundException or DirectoryNotFoundException))
+                    Log.Write($"Beallitasok betoltese sikertelen: {e.Message}");
             }
             return new AppSettings();
         }
@@ -50,6 +53,7 @@ namespace WallpaperEngine.Services
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
+                Log.Write($"Beallitasok mentese sikertelen: {e.Message}");
             }
         }
     }

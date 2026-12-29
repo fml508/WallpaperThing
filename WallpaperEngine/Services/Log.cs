@@ -9,14 +9,22 @@ namespace WallpaperEngine.Services
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "WallpaperThing", "log.txt");
 
+        private static readonly object Gate = new();
+
         public static void Write(string message)
         {
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-                File.AppendAllText(FilePath, $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}");
+                lock (Gate)
+                {
+                    // 1 MB felett ujrakezdjuk, hogy ne nojon vegtelenul
+                    if (new FileInfo(FilePath) is { Exists: true, Length: > 1_000_000 })
+                        File.Delete(FilePath);
+                    File.AppendAllText(FilePath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {message}{Environment.NewLine}");
+                }
             }
-            catch (IOException) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
     }
 }

@@ -4,6 +4,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using WallpaperEngine.Services;
 
 namespace WallpaperEngine
 {
@@ -18,30 +19,58 @@ namespace WallpaperEngine
             using var mutex = new System.Threading.Mutex(true, "WallpaperThing.SingleInstance", out bool first);
             if (!first) return;
 
-            string vlcPath = EnsureVlcExtracted();
-            Core.Initialize(vlcPath);
-
-            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            try
+            {
+                Core.Initialize(EnsureVlcExtracted());
+                BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            }
+            catch (Exception e)
+            {
+                Log.Write($"Vegzetes hiba: {e}");
+                throw;
+            }
         }
 
+        // Verzionkent kulon mappa; a mappa csak teljes kicsomagolas utan kapja meg a vegleges nevet
         private static string EnsureVlcExtracted()
         {
-            string targetDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "WallpaperThing", "libvlc");
-
-            string marker = Path.Combine(targetDir, "libvlc.dll");
-            if (File.Exists(marker))
-                return targetDir;
-
-            Directory.CreateDirectory(targetDir);
             var asm = Assembly.GetExecutingAssembly();
-            using var stream = asm.GetManifestResourceStream("WallpaperEngine.libvlc.zip")
-                ?? throw new FileNotFoundException("Nem található a beágyazott WallpaperEngine.libvlc.zip!");
+            string root = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "WallpaperThing");
+            string targetDir = Path.Combine(root, $"libvlc-{asm.GetName().Version}");
 
-            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-            archive.ExtractToDirectory(targetDir, overwriteFiles: true);
+            if (!Directory.Exists(targetDir))
+            {
+                string tempDir = Path.Combine(root, "libvlc-temp");
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, true);
+
+                using var stream = asm.GetManifestResourceStream("WallpaperEngine.libvlc.zip")
+                    ?? throw new FileNotFoundException("Nem található a beágyazott WallpaperEngine.libvlc.zip!");
+                using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+                archive.ExtractToDirectory(tempDir);
+                Directory.Move(tempDir, targetDir);
+            }
+
+            DeleteOldVlc(root, targetDir);
             return targetDir;
+        }
+
+        private static void DeleteOldVlc(string root, string current)
+        {
+            foreach (string dir in Directory.GetDirectories(root, "libvlc*"))
+            {
+                if (string.Equals(dir, current, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    Directory.Delete(dir, true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Log.Write($"Regi LibVLC mappa nem torolheto: {dir} ({e.Message})");
+                }
+            }
         }
 
         // Avalonia configuration, don't remove; also used by visual designer.
@@ -50,6 +79,8 @@ namespace WallpaperEngine
                 .UsePlatformDetect()
                 .With(new Win32PlatformOptions
                 {
+                    // Szoftveres rajzolas: az EGL osszeomlik, ha az Explorer elviszi az ablakot
+                    RenderingMode = new[] { Win32RenderingMode.Software },
                     CompositionMode = new[] { Win32CompositionMode.RedirectionSurface }
                 })
                 .WithInterFont();
