@@ -9,7 +9,7 @@ using WallpaperEngine.Services.Transitions;
 AppBuilder.Configure<Application>().UseSkia()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
-using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
 int passed = 0;
 Exception? error = null;
 Dispatcher.UIThread.Post(async () =>
@@ -18,10 +18,11 @@ Dispatcher.UIThread.Post(async () =>
     {
         foreach (var effect in TransitionCatalog.Effects)
         {
+            foreach (int types in new[] {0, 1, 2, 3})
             foreach (bool cancel in new[] { false, true })
             {
-                using var first = CreateBitmap();
-                using var second = CreateBitmap();
+                using var first = CreateBitmap((types & 1) != 0);
+                using var second = CreateBitmap((types & 2) != 0);
                 var a = new Image { Source = first };
                 var b = new Image { Source = second };
                 var window = new Window
@@ -50,7 +51,7 @@ Dispatcher.UIThread.Post(async () =>
                         b.RenderTransform != null || a.Opacity != 1 || b.Opacity != 1))
                         throw new Exception($"Frame state not restored: {effect.Name}");
                     passed++;
-                    Console.WriteLine($"PASS: {effect.Kind} {(cancel ? "cancellation" : "completion")}");
+                    Console.WriteLine($"PASS: {effect.Kind} inputs={types} {(cancel ? "cancellation" : "completion")}");
                 }
                 finally
                 {
@@ -65,14 +66,16 @@ Dispatcher.UIThread.Post(async () =>
 });
 Dispatcher.UIThread.MainLoop(timeout.Token);
 if (error != null) throw error;
-if (passed != TransitionCatalog.Effects.Count*2) throw new TimeoutException("Effects test timed out");
+if (passed != TransitionCatalog.Effects.Count*8) throw new TimeoutException("Effects test timed out");
 Console.WriteLine($"{passed} checks passed.");
 
-static Bitmap CreateBitmap()
+static Bitmap CreateBitmap(bool video)
 {
     using var source = new WriteableBitmap(new PixelSize(320,180), new Vector(96,96),
         PixelFormat.Bgra8888, AlphaFormat.Opaque);
     using var pixels = source.Lock();
+    if (video) return new WriteableBitmap(PixelFormat.Bgra8888, AlphaFormat.Opaque,
+        pixels.Address, pixels.Size, pixels.Dpi, pixels.RowBytes);
     return new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Opaque, pixels.Address,
         pixels.Size, pixels.Dpi, pixels.RowBytes);
 }

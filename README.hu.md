@@ -7,9 +7,10 @@
 
 A program képeket és videókat állít be asztali háttérként, és a megadott időközönként váltogatja őket. Többplatformos fejlesztőeszközökkel készült, de jelenleg **kizárólag Windowson** fut.
 
-**Jelenlegi fejlesztési verzió:** v2.6.1 (Windows EXE-verzió: 2.6.1.0)
+**Jelenlegi fejlesztési verzió:** v2.6.2 (Windows EXE-verzió: 2.6.2.0)
 
-### Funkciók (v2.6.1)
+### Funkciók (v2.6.2)
+- A natív RAM-cache ürítésekor a használaton kívüli blokkok azonnal felszabadulnak. A nyitott fájlok adatai az utolsó olvasó bezárásáig megmaradnak. A beállított korlát a tárolt médiaadatokra vonatkozik. A diagnosztika külön jelzi a teljes és privát munkakészletet, a privát lekötést és a .NET-halom töredezettségét. Az utolsó GC adatai eltérhetnek az aktuális becsléstől.
 - **Háttértár-optimalizálás:** opcionális, közös, méretkorlátos RAM-cache a tömörített médiafájlokhoz, mappaméret és elérhető RAM szerinti ajánlás, kísérleti memóriaalapú videóképkocka-kérés közvetlen váltás tartalék megoldással, választható PNG-kompatibilitási mód, képkockafelbontás és élő logikai I/O/cache diagnosztika.
 
 **Háttérképek**
@@ -165,7 +166,7 @@ A teljes verziótörténet angol és magyar nyelven a [CHANGELOG.md](CHANGELOG.m
 
 ## Tesztelés és ellenőrzés
 
-A v2.6.1 öt tesztprojektje 139 ellenőrzést tartalmaz. Ezek közül 53 az online forrásokat teszteli helyi adatokkal, 9 a PNG-képkockák kezelését, 16 az átmeneti beállításokat, 23 a gyorsítótárat és 38 az effektek befejezését és megszakítását. A repó gyökeréből futtasd őket.
+A v2.6.2 öt tesztprojektje 262 ellenőrzést tartalmaz. Ezek közül 53 az online forrásokat teszteli helyi adatokkal, 9 a PNG-képkockák kezelését, 16 az átmeneti beállításokat, 32 a gyorsítótárat és 152 az effektek befejezését és megszakítását. A repó gyökeréből futtasd őket.
 
 ```powershell
 dotnet run --project WallpaperEngine\Tests\WallpaperSources.Tests.csproj
@@ -177,8 +178,11 @@ dotnet run --project Tests\WallpaperEffects.Tests -c Release
 
 A külön memóriateszthez válassz legalább két másodperces, helyi H.264-videót. A teszt a LibVLC segédlejátszót és a képkockák felszabadítását vizsgálja. A teljes Windows-alkalmazásban külön ellenőrizd a privát memória és a .NET-memória alakulását a gyorsítótár feltöltése után.
 
+Az opcionális cache-teszt háromszor betölt és kiürít 521 MiB szintetikus adatot. A futtatáshoz legyen 1 GiB szabad RAM és 600 MiB szabad ideiglenes tárhely. A videós tesztben a választható `--4k` kapcsoló minden ötödik kérésnél 3840 × 2160-as kimenetet kér.
+
 ```powershell
-dotnet run --project Tests\WallpaperFrameStress.Tests -c Release -- "C:\Videos\test.mp4" 150
+dotnet run --project Tests\WallpaperRetention.Tests -c Release
+dotnet run --project Tests\WallpaperFrameStress.Tests -c Release -- "C:\Videos\test.mp4" 150 --4k
 ```
 
 ### Manuális ellenőrzések kiadás előtt

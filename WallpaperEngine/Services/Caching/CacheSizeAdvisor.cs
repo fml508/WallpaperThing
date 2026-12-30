@@ -22,6 +22,10 @@ public static class CacheSizeAdvisor
         int max = tiers.LastOrDefault(x => x <= budget);
         if (max == 0) return 0;
         double target = mediaBytes / (double)MiB * 1.10;
+        // Preserve the usual tier when possible. Between tiers, avoid evicting
+        // a few files on every loop when the complete folder fits the budget.
+        if (mediaBytes > max * MiB && mediaBytes <= budget * MiB)
+            return (int)Math.Min(budget, Math.Ceiling(target / 64) * 64);
         return tiers.FirstOrDefault(x => x >= target && x <= max, max);
     }
     public static CacheAdvice Scan(string folder, Func<string, bool> isMedia, CancellationToken token = default)

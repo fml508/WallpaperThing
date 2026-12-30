@@ -6,9 +6,10 @@
 ## Wallpaper Program
 This program sets pictures and videos as your desktop background and changes them at a given interval. It is built with cross-platform tools, but currently runs on **Windows only**.
 
-**Current development version:** v2.6.1 (Windows executable version: 2.6.1.0)
+**Current development version:** v2.6.2 (Windows executable version: 2.6.2.0)
 
-### Features (v2.6.1)
+### Features (v2.6.2)
+- Clearing the native RAM cache frees idle blocks immediately. Active blocks stay valid until their last reader closes. The limit covers cached media bytes. Diagnostics distinguish total and private working set, private commit and managed heap fragmentation. The last GC snapshot can differ from the current estimate.
 - **Storage optimization:** optional shared bounded RAM cache for compressed media, automatic recommendation based on folder size and available RAM, experimental memory-only video frame extraction with direct-switch fallback, optional PNG compatibility mode, configurable snapshot resolution, and live logical process I/O/cache diagnostics.
 **Wallpapers**
 - **Images:** `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp` (case-insensitive)
@@ -150,7 +151,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete release history in English and
 
 ## Testing & Verification
 
-The five v2.6.1 test projects cover online sources using fixtures (53 checks), PNG capture (9), transition settings (16), caching (23) and completing and cancelling all effects (38). Run these 139 checks from the repository root.
+The five v2.6.2 test projects cover online sources using fixtures (53 checks), PNG capture (9), transition settings (16), caching (32) and completing and cancelling all effects (152). Run these 262 checks from the repository root.
 
 ```powershell
 dotnet run --project WallpaperEngine\Tests\WallpaperSources.Tests.csproj
@@ -162,8 +163,11 @@ dotnet run --project Tests\WallpaperEffects.Tests -c Release
 
 Use a local H.264 video at least two seconds long for the separate memory test. It exercises the temporary LibVLC player and frame cleanup. Check private memory and managed heap trends separately in the full Windows application once the cache has warmed up.
 
+The optional cache test fills and clears 521 MiB of synthetic data three times. Allow 1 GiB of free RAM and 600 MiB of temporary disk space. In the frame test, the optional `--4k` switch requests 3840 × 2160 output every fifth capture.
+
 ```powershell
-dotnet run --project Tests\WallpaperFrameStress.Tests -c Release -- "C:\Videos\test.mp4" 150
+dotnet run --project Tests\WallpaperRetention.Tests -c Release
+dotnet run --project Tests\WallpaperFrameStress.Tests -c Release -- "C:\Videos\test.mp4" 150 --4k
 ```
 
 ### Manual release checks

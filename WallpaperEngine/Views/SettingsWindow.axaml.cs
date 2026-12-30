@@ -93,7 +93,8 @@ namespace WallpaperEngine.Views
             {
                 var a=await Task.Run(()=>CacheSizeAdvisor.Scan(folder,MainWindowViewModel.IsSupportedMedia,ct), ct);
                 if(ct.IsCancellationRequested || folder!=PathTextBox.Text?.Trim()) return;
-                CacheAdviceText.Text=$"{a.MediaCount} média • {a.MediaBytes/1048576d:F0} MiB\nAjánlott: {(a.RecommendedMiB==0 ? "kikapcsolva" : a.RecommendedMiB+" MiB")} (szabad RAM: {a.AvailableBytes/1048576d:F0} MiB)";
+                CacheAdviceText.Text=$"{a.MediaCount} média • {a.MediaBytes/1048576d:F0} MiB\nJavasolt keret mentéskor: {(a.RecommendedMiB==0 ? "kikapcsolva" : a.RecommendedMiB+" MiB")} (szabad RAM: {a.AvailableBytes/1048576d:F0} MiB)" +
+                    $"\nJelenlegi keret: {(_mainVm?.MediaCache.Stats.LimitBytes ?? 0)/1048576} MiB";
             }
             catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException)
             { if (!ct.IsCancellationRequested) CacheAdviceText.Text="A mappa nem mérhető fel."; }

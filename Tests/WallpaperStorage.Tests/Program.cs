@@ -72,6 +72,34 @@ try
     Check(cache.Stats.ActiveLeases==0 && cache.Stats.ResidentBytes==0, "last retired lease releases bytes on disable");
     try { CacheSizeAdvisor.Scan(folder,_=>true,new CancellationToken(true)); throw new Exception("missing cancellation"); }
     catch(OperationCanceledException) { Check(true,"cancelled folder scan stops before enumeration"); }
+    Check(CacheSizeAdvisor.Recommend(521*MiB,4075*MiB)==576,"between-tier recommendation fits library and RAM budget");
+    Check(CacheSizeAdvisor.Recommend(521*MiB,2092*MiB)==523,"strict RAM ceiling between tiers");
+    Check(CacheSizeAdvisor.Recommend(long.MaxValue,16384*MiB)==4096,"huge libraries stay within budget");
+    cache.Configure(true,128);
+    var pattern=new byte[131079];
+    new Random(12).NextBytes(pattern);
+    File.WriteAllBytes(a,pattern);
+    var lease=cache.TryOpen(a,default)!;
+    byte[] copy=new byte[pattern.Length];
+    lease.ReadExactly(copy);
+    Check(copy.SequenceEqual(pattern) && lease.ReadByte()==-1,"native stream crosses chunk boundaries with an exact tail");
+    lease.Seek(-3,SeekOrigin.End);
+    cache.Clear();
+    Check(cache.Stats.RetiredBytes==pattern.Length && lease.ReadByte()==pattern[^3],"retired native bytes stay readable");
+    try { lease.WriteByte(111); throw new Exception("write accepted"); }
+    catch(NotSupportedException) { Check(true,"native reader rejects writes"); }
+    Parallel.For(0,100,_=>lease.Dispose());
+    Check(cache.Stats.RetiredBytes==0 && cache.Stats.ActiveLeases==0 && cache.Stats.ResidentBytes==0,"parallel disposal releases once");
+    try { lease.ReadByte(); throw new Exception("disposed stream read"); }
+    catch(ObjectDisposedException) { Check(true,"disposed reader cannot access freed memory"); }
+    using (var keep=cache.TryOpen(a,default)!)
+    {
+        avail=100*MiB;
+        cache.TrimForPressure();
+        Check(keep.ReadByte()==pattern[0],"memory pressure preserves active read");
+        avail=8192*MiB;
+    }
+    cache.Clear();
     Console.WriteLine($"{count} checks passed.");
 }
 finally { Directory.Delete(folder,true); }

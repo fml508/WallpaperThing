@@ -32,8 +32,21 @@ internal sealed class PixelateTransition : FrameTransition
     {
         var size = source.PixelSize;
         double ratio = Math.Min(1, 96.0 / Math.Max(size.Width, size.Height));
-        return source.CreateScaledBitmap(new PixelSize(Math.Max(1, (int)(size.Width * ratio)),
-            Math.Max(1, (int)(size.Height * ratio))), BitmapInterpolationMode.LowQuality);
+        var target = new PixelSize(Math.Max(1, (int)(size.Width * ratio)),
+            Math.Max(1, (int)(size.Height * ratio)));
+        if (source is not WriteableBitmap)
+            return source.CreateScaledBitmap(target, BitmapInterpolationMode.LowQuality);
+
+        // Skia cannot use CreateScaledBitmap on a writable frame. Draw directly
+        // into the small proxy without an intermediate full-resolution copy.
+        var proxy = new RenderTargetBitmap(target, new Vector(96,96));
+        try
+        {
+            using var context = proxy.CreateDrawingContext();
+            context.DrawImage(source, new Rect(proxy.Size));
+            return proxy;
+        }
+        catch { proxy.Dispose(); throw; }
     }
 
     protected override void Apply(Visual a, Visual b, double p, double w, double h, bool forward)

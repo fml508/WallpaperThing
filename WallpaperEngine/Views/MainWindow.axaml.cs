@@ -341,54 +341,79 @@ namespace WallpaperEngine.Views
         // All calls to the native player and disk decoding occur on its background queue.
         private async Task<Bitmap?> CaptureVideoAsync(bool waitForOutput, CancellationToken ct)
         {
-            if (_player == null) return null;
+            var mode = _snapshotMode;
+            if (mode == SnapshotMode.Disabled) return null;
+            var ready = Stopwatch.StartNew();
+            Bitmap? Miss(FrameFailure reason)
+            {
+                ct.ThrowIfCancellationRequested();
+                string direction = waitForOutput ? "be" : "ki";
+                StorageDiagnostics.FailedFrame(reason,
+                    $"{direction} · {Path.GetFileName(_playing)} · {ready.ElapsedMilliseconds} ms");
+                return null;
+            }
             try
             {
-                var ready = Stopwatch.StartNew();
-                while (_player.VoutCount == 0)
+                if (_player == null) return Miss(FrameFailure.Output);
+                uint vw = 0, vh = 0;
+                // VoutCount can become nonzero before Size is available.
+                var budget = waitForOutput ? VideoReadyTimeout : TimeSpan.FromMilliseconds(200);
+                while (true)
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (!waitForOutput || ready.Elapsed >= VideoReadyTimeout ||
-                        _player.State is VLCState.Error or VLCState.Ended)
-                        return null;
-                    await Task.Delay(50, ct).ConfigureAwait(false);
+                    if (_player.State is VLCState.Error or VLCState.Ended)
+                        return Miss(FrameFailure.Output);
+                    bool output = _player.VoutCount > 0;
+                    if (output && _player.Size(0, ref vw, ref vh) && vw > 0 && vh > 0) break;
+                    if (ready.Elapsed >= budget)
+                        return Miss(output ? FrameFailure.Size : FrameFailure.Output);
+                    await Task.Delay(30, ct).ConfigureAwait(false);
                 }
-                ct.ThrowIfCancellationRequested();
                 if (waitForOutput) _player.Mute = true;
-                // Bound both dimensions, including portrait videos, while retaining
-                // the aspect ratio up to integer rounding.
-                uint vw = 0, vh = 0;
-                if (!_player.Size(0, ref vw, ref vh) || vw == 0 || vh == 0) return null;
                 int maxHeight = _snapshotHeight;
                 uint maxW = (uint)Math.Clamp(_screen?.Bounds.Width ?? 1920, 1, maxHeight * 16 / 9);
                 uint maxH = (uint)Math.Clamp(_screen?.Bounds.Height ?? 1080, 1, maxHeight);
                 double scale = Math.Min(1, Math.Min((double)maxW / vw, (double)maxH / vh));
                 uint width = Math.Max(1u, (uint)(vw * scale));
                 uint height = Math.Max(1u, (uint)(vh * scale));
-                if (_snapshotMode == SnapshotMode.Disabled) return null;
-                if (_snapshotMode == SnapshotMode.Memory)
+                if (mode == SnapshotMode.Memory)
                 {
-                    if (_playing == null || _libVlc == null) return null;
+                    if (_playing == null || _libVlc == null) return Miss(FrameFailure.Output);
                     if (_player.State == VLCState.Playing) _player.SetPause(true);
-                    var frame = await MemoryFrameProvider.CaptureAsync(_libVlc, _cache, _playing,
-                        Math.Max(0, _player.Time), width, height, ct).ConfigureAwait(false);
-                    if (frame == null) StorageDiagnostics.FailedFrame();
-                    else StorageDiagnostics.MemoryFrame();
-                    return frame; // Never fall back to a PNG in memory-only mode.
+                    long position = Math.Max(0, _player.Time);
+                    long duration = _player.Length;
+                    if (duration > 0) position = Math.Min(position, Math.Max(0, duration - 100));
+                    var result = await MemoryFrameProvider.CaptureDetailedAsync(_libVlc, _cache, _playing,
+                        position, width, height, ct).ConfigureAwait(false);
+                    if (result.Retried) StorageDiagnostics.Retry(result.Frame != null);
+                    if (result.Frame == null) return Miss(result.Failure);
+                    StorageDiagnostics.MemoryFrame();
+                    return result.Frame;
                 }
-                return await _snapshots.CaptureAsync(
+                var png = await _snapshots.CaptureAsync(
                     path => _player.TakeSnapshot(0, path, width, height),
                     path =>
                     {
                         using var stream = File.OpenRead(path);
+                        var decoded = new Bitmap(stream);
                         StorageDiagnostics.Png(stream.Length);
-                        return new Bitmap(stream);
+                        return decoded;
                     }, SnapshotTimeout, ct).ConfigureAwait(false);
+                return png ?? Miss(FrameFailure.Png);
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                StorageDiagnostics.CancelFrame();
+                throw;
+            }
             catch (Exception e)
             {
-                StorageDiagnostics.FailedFrame();
+                if (ct.IsCancellationRequested)
+                {
+                    StorageDiagnostics.CancelFrame();
+                    throw new OperationCanceledException(ct);
+                }
+                StorageDiagnostics.FailedFrame(FrameFailure.Unexpected, e.GetType().Name);
                 Log.Write($"Videóátmenet képkockája nem olvasható: {e.Message}");
                 return null;
             }

@@ -6,6 +6,14 @@
 
 ## English
 
+### 2.6.2
+- Isolate the stress test PNG from the video cache, report temporary open failures and verify cleanup after decoding.
+- Moved compressed media to bounded native buffers. Eviction and clearing release idle buffers immediately and defer active ones until the last reader closes. Improved automatic limits between cache tiers.
+- Changed video transition frames to writable bitmaps and fixed pixelation for mixed image and video transitions.
+- Distinguished working set, private working set where available, private commit, managed heap and LOH fragmentation. Added retired cache bytes, frame failure reasons, cancellation and retry counts.
+- Wait for valid output dimensions and allow more time for concurrent monitors. Retry a transient decoder failure, end of stream or timeout once within a limited wait budget. A retry may use an earlier, lower-resolution frame. Memory mode keeps direct switching as its final fallback.
+- Expanded regression coverage and added a cache retention workload and optional 4K frame output test.
+
 ### 2.6.1
 - Fixed retained video frames by detaching the LibVLC error handler on every capture exit. Reused a bounded native buffer and released it on idle or memory pressure.
 - Improved cleanup of players, cache readers, animations and monitor notifications. Reduced polling, directory scans and thumbnail work. Moved folder scans and thumbnail decoding off the UI thread.
@@ -93,6 +101,14 @@
 ---
 
 ## Magyar
+
+### 2.6.2
+- A stresszteszt PNG-je külön gyorsítótárat kapott. A teszt jelzi az átmeneti megnyitási hibákat, és ellenőrzi a memória felszabadítását a dekódolás után.
+- A tömörített média méretkorlátos natív pufferekbe került. Törléskor vagy ürítéskor a szabad blokkok azonnal felszabadulnak, a használt blokkok az utolsó olvasó bezárásakor. Az automatikus keret két méretlépcső között is igazodik a mappához.
+- A videós átmenetek írható képfelületeket használnak. A pixeles effekt vegyes kép- és videóváltásokkal is működik.
+- Külön látható a teljes munkakészlet, ahol elérhető a privát munkakészlet, a privát lekötés, a .NET-halom és a LOH töredezettsége. Megjelenik az olvasóra váró törölt adatmennyiség, a képkockahibák oka, a megszakítások és az újrapróbálkozások száma.
+- A program megvárja az érvényes képméretet, és több időt ad az egyidejű kérelmeknek. Dekóderhiba, videóvég vagy időtúllépés esetén egyszer újrapróbálkozhat korlátozott várakozással. Ilyenkor korábbi, kisebb felbontású kép is használható. Végső esetben a memóriamód közvetlenül vált.
+- Bővültek a regressziós tesztek. Új teszt méri az ürítés után megtartott memóriát, a képkockatesztben 4K-s kimenet is választható.
 
 ### 2.6.1
 - A program minden képkockakérés végén leiratkozik a LibVLC hibaeseményéről, így a korábbi képkockák felszabadulhatnak. A korlátozott méretű közös puffert üresjáratban vagy memóriahiány esetén elengedi.
