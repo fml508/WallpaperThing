@@ -14,6 +14,7 @@
                         <NativeMenuItem Header="Szüneteltetés" ToggleType="CheckBox" Click="Pause_Clicked"/>
                         <NativeMenuItem Header="Online hátterek" Click="WallpaperBrowser_Clicked"/>
                         <NativeMenuItem Header="Beállítások" Click="Settings_Clicked"/>
+                        <NativeMenuItem Header="Teljesítmény és diagnosztika" Click="Performance_Clicked"/>
                         <NativeMenuItem Header="Kilépés" Click="Exit_Clicked"/>
                     </NativeMenu>
                 </TrayIcon.Menu>

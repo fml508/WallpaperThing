@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using WallpaperEngine.Services.Caching;
 using WallpaperEngine.Services.Transitions;
 
 namespace WallpaperEngine.Services
@@ -27,6 +28,11 @@ namespace WallpaperEngine.Services
             TransitionCatalog.NormalizeDirection(TransitionDirection),
             TransitionCatalog.NormalizeRandomEffects(RandomTransitionEffects));
 
+        public bool MediaCacheEnabled { get; set; }
+        public bool MediaCacheAuto { get; set; } = true;
+        public int MediaCacheLimitMiB { get; set; } = 1024;
+        public SnapshotMode VideoSnapshotMode { get; set; } = SnapshotMode.Memory;
+        public int SnapshotMaxHeight { get; set; } = 1080;
         public bool Muted { get; set; } = true;
         public PlaybackAction OnForeground { get; set; } = PlaybackAction.Mute;
         public PlaybackAction OnMaximized { get; set; } = PlaybackAction.Stop;
@@ -52,6 +58,10 @@ namespace WallpaperEngine.Services
                     settings.TransitionDirection = TransitionCatalog.NormalizeDirection(settings.TransitionDirection);
                     if (settings.RandomTransitionEffects != null)
                         settings.RandomTransitionEffects = TransitionCatalog.NormalizeRandomEffects(settings.RandomTransitionEffects);
+                    settings.MediaCacheLimitMiB = settings.MediaCacheAuto && settings.MediaCacheLimitMiB == 0
+                        ? 0 : CacheSizeAdvisor.ClampLimit(settings.MediaCacheLimitMiB);
+                    if (!Enum.IsDefined(settings.VideoSnapshotMode)) settings.VideoSnapshotMode = SnapshotMode.Memory;
+                    if (settings.SnapshotMaxHeight is not (480 or 720 or 1080 or 1440 or 2160)) settings.SnapshotMaxHeight = 1080;
                     return settings;
                 }
             }
@@ -69,7 +79,9 @@ namespace WallpaperEngine.Services
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-                File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+                var json = JsonSerializer.Serialize(this);
+                if (!File.Exists(FilePath) || File.ReadAllText(FilePath) != json)
+                    File.WriteAllText(FilePath, json);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

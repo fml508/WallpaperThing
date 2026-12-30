@@ -6,9 +6,10 @@
 ## Wallpaper Program
 This program sets pictures and videos as your desktop background and changes them at a given interval. It is built with cross-platform tools, but currently runs on **Windows only**.
 
-**Current development version:** v2.5.0 (Windows executable version: 2.5.0.0)
+**Current development version:** v2.6.1 (Windows executable version: 2.6.1.0)
 
-### Features (v2.5.0)
+### Features (v2.6.1)
+- **Storage optimization:** optional shared bounded RAM cache for compressed media, automatic recommendation based on folder size and available RAM, experimental memory-only video frame extraction with direct-switch fallback, optional PNG compatibility mode, configurable snapshot resolution, and live logical process I/O/cache diagnostics.
 **Wallpapers**
 - **Images:** `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp` (case-insensitive)
 - **Videos:** `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`, `.wmv`, `.m4v`, `.gif`, looped and muted by default
@@ -148,30 +149,22 @@ The user interface is in Hungarian.
 See [CHANGELOG.md](CHANGELOG.md) for the complete release history in English and Hungarian.
 
 ## Testing & Verification
-The v2.4.0 offline test suite passed **49 of 49 checks** in the developer's Windows environment:
 
-| Test group | Result |
-| --- | ---: |
-| Online source adapters and download validation (v2.3.0) | 14/14 passed |
-| DesktopHut and request protections (v2.4.0) | 23/23 passed |
-| Thumbnail cache and preview request optimization (v2.4.0) | 12/12 passed |
-| **Total** | **49/49 passed** |
-
-Run the offline regression tests from the repository root:
+The five v2.6.1 test projects cover online sources using fixtures (53 checks), PNG capture (9), transition settings (16), caching (23) and completing and cancelling all effects (38). Run these 139 checks from the repository root.
 
 ```powershell
 dotnet run --project WallpaperEngine\Tests\WallpaperSources.Tests.csproj
 dotnet run --project Tests\WallpaperTransitions.Tests\WallpaperTransitions.Tests.csproj
 dotnet run --project Tests\WallpaperTransitionOptions.Tests\WallpaperTransitionOptions.Tests.csproj
+dotnet run --project Tests\WallpaperStorage.Tests\WallpaperStorage.Tests.csproj
+dotnet run --project Tests\WallpaperEffects.Tests -c Release
 ```
 
-The developer confirmed 58/58 prior offline checks on v2.4.1. The new v2.5.0 options project adds 16 checks; run all three suites on the updated code. Test visual effects and resource usage manually on Windows, especially blur and pixelation.
+Use a local H.264 video at least two seconds long for the separate memory test. It exercises the temporary LibVLC player and frame cleanup. Check private memory and managed heap trends separately in the full Windows application once the cache has warmed up.
 
-The v2.4.1 snapshot lifecycle regression project contains nine offline checks. Run it locally; video transitions also require manual Windows playback testing.
-
-These tests do not need live wallpaper websites. They cover HTML fixtures, source isolation, safe download handling, request limits, HTTP response handling, source toggles, caching, invalid previews and cancellation. The test project and its source files belong in the repository; generated `bin/` and `obj/` directories do not.
-
-Wallpaper playback, resource release when an application is maximized and local media playback from a network share have also been manually tested in a Windows 10 virtual machine. The online browser and DesktopHut download/playback were manually tested on Windows. These observations are not a guarantee of compatibility with every Windows version, graphics driver, media file or future website change.
+```powershell
+dotnet run --project Tests\WallpaperFrameStress.Tests -c Release -- "C:\Videos\test.mp4" 150
+```
 
 ### Manual release checks
 1. Maximize and restore an application: check resource release and video resume position.

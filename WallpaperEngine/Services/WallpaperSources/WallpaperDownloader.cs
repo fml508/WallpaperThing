@@ -10,6 +10,7 @@ namespace WallpaperEngine.Services.WallpaperSources;
 
 public sealed class WallpaperDownloader(WallpaperHttpClient http)
 {
+    private static readonly JsonSerializerOptions MetadataJson = new() { WriteIndented = true };
     private const long MaxBytes = 1024L * 1024 * 1024;
 
     public async Task<string> DownloadAsync(IWallpaperSource source, WallpaperItem item,
@@ -80,7 +81,7 @@ public sealed class WallpaperDownloader(WallpaperHttpClient http)
                 {
                     item.SourceId, item.SourceName, item.Title, PageUri = item.PageUri.AbsoluteUri,
                     Quality = option.Label, DownloadedUtc = DateTime.UtcNow
-                }, new JsonSerializerOptions { WriteIndented = true }));
+                }, MetadataJson));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             return destination;

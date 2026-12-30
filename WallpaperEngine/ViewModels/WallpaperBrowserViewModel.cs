@@ -76,6 +76,7 @@ public sealed class WallpaperBrowserViewModel : IDisposable
         get
         {
             if (_previewsStopped) return "Előnézetek megállítva. Kézi újrapróbálás lehetséges.";
+            if (_pausedProviders.Count == 0) return "";
             var warnings = EnabledSources.Where(s => _pausedProviders.Contains(s.Id))
                 .Select(s => s.Name + ": " + (_http.GetBlockMessage(s.AllowedDomains) ??
                     "Előnézetek szünetelnek; kézi újrapróbálás szükséges."));
@@ -122,7 +123,17 @@ public sealed class WallpaperBrowserViewModel : IDisposable
     public void UpdateViewport(IEnumerable<WallpaperCard> cards)
     {
         if (_disposed) return;
-        _visible = cards.Distinct().Where(Cards.Contains).ToArray();
+        var visible = cards.Distinct().Where(Cards.Contains).ToArray();
+        if (!_visible.SequenceEqual(visible))
+        {
+            _visible = visible;
+            UpdateWorkingSet();
+        }
+        SchedulePreviews();
+    }
+
+    private void UpdateWorkingSet()
+    {
         var desired = _visible.ToHashSet();
         foreach (var pair in _activePreviews.ToArray())
             if (!desired.Contains(pair.Key)) pair.Value.Cancel();
@@ -134,6 +145,10 @@ public sealed class WallpaperBrowserViewModel : IDisposable
                 _decoded.AddLast(card);
             }
         TrimDecoded(desired);
+    }
+
+    private void SchedulePreviews()
+    {
         if (_foregroundBusy || _previewsStopped) return;
 
         // At most one preview per provider may be outstanding. This prevents
@@ -173,19 +188,29 @@ public sealed class WallpaperBrowserViewModel : IDisposable
             Bitmap bitmap;
             try
             {
-                using var stream = new MemoryStream(bytes, writable: false);
-                bitmap = Bitmap.DecodeToWidth(stream, 360);
+                bitmap = await Task.Run(() =>
+                {
+                    using var stream = new MemoryStream(bytes, writable: false);
+                    return Bitmap.DecodeToWidth(stream, 360);
+                }, ct);
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch
             {
                 // Invalid image data must not poison the cache forever.
                 await _http.ForgetThumbnailAsync(uri, source.AllowedDomains, ct);
                 throw;
             }
+            if (_disposed || ct.IsCancellationRequested || !Cards.Contains(card))
+            {
+                bitmap.Dispose();
+                return;
+            }
             card.Thumbnail = bitmap;
             card.PreviewStatus = "";
             _decoded.Remove(card);
             _decoded.AddLast(card);
+            if (_decoded.Count > MaxDecodedPreviews) TrimDecoded(_visible.ToHashSet());
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -276,7 +301,8 @@ public sealed class WallpaperBrowserViewModel : IDisposable
                 _pending[result.SourceId] = next;
             lists.Add(result.Page.Items);
         }
-        for (int i = 0; i < lists.Select(x => x.Count).DefaultIfEmpty().Max(); i++)
+        int rows = lists.Select(x => x.Count).DefaultIfEmpty().Max();
+        for (int i = 0; i < rows; i++)
         {
             foreach (var list in lists)
             {

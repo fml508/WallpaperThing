@@ -26,33 +26,38 @@ namespace WallpaperEngine.Services
         // Masik program van-e eloterben (nem az asztal, talca vagy a sajat ablakunk)
         public static bool IsProgramInForeground() => IsProgram(GetForegroundWindow());
 
-        // Van-e a monitoron maximalizalt, illetve teljes kepernyos programablak
-        public static (bool Maximized, bool Fullscreen) Scan(PixelRect screen)
+        // A single enumeration serves every monitor. Buffers belong to the UI thread.
+        public static void ScanAll(PixelRect[] screens, (bool Maximized, bool Fullscreen)[] states)
         {
-            bool maximized = false, fullscreen = false;
+            Array.Clear(states);
+            if (screens.Length == 0) return;
             EnumWindows((hWnd, _) =>
             {
                 if (!IsProgram(hWnd) || !GetWindowRect(hWnd, out Rect r)) return true;
-
-                // WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE: atlatszo retegek (overlay)
                 if ((GetWindowLong(hWnd, -20) & 0x080000A0) != 0) return true;
-
-                // Cimsoros, maximalizalt ablak: "teljes meret", rejtett talcanal is
-                if (IsZoomed(hWnd) && (GetWindowLong(hWnd, -16) & 0x00C00000) == 0x00C00000)
+                bool maximized = IsZoomed(hWnd) &&
+                    (GetWindowLong(hWnd, -16) & 0x00C00000) == 0x00C00000;
+                bool more = false;
+                for (int i = 0; i < screens.Length; i++)
                 {
-                    int x = screen.X + screen.Width / 2, y = screen.Y + screen.Height / 2;
-                    maximized |= r.Left <= x && r.Right > x && r.Top <= y && r.Bottom > y;
+                    var screen = screens[i];
+                    if (maximized)
+                    {
+                        int x = screen.X + screen.Width / 2, y = screen.Y + screen.Height / 2;
+                        states[i].Maximized |= r.Left <= x && r.Right > x && r.Top <= y && r.Bottom > y;
+                    }
+                    else
+                    {
+                        states[i].Fullscreen |= r.Left <= screen.X && r.Top <= screen.Y &&
+                            r.Right >= screen.Right && r.Bottom >= screen.Bottom;
+                    }
+                    more |= !(states[i].Maximized && states[i].Fullscreen);
                 }
-                else
-                {
-                    fullscreen |= r.Left <= screen.X && r.Top <= screen.Y
-                        && r.Right >= screen.Right && r.Bottom >= screen.Bottom;
-                }
-                return !(maximized && fullscreen);
+                return more;
             }, IntPtr.Zero);
-            return (maximized, fullscreen);
         }
 
+        [ThreadStatic] private static StringBuilder? _className;
         private static bool IsProgram(IntPtr hWnd)
         {
             if (hWnd == IntPtr.Zero || !IsWindowVisible(hWnd) || IsIconic(hWnd)) return false;
@@ -63,7 +68,7 @@ namespace WallpaperEngine.Services
             // DWMWA_CLOAKED: lathatatlan UWP vagy masik virtualis asztalon levo ablak
             if (DwmGetWindowAttribute(hWnd, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return false;
 
-            var name = new StringBuilder(256);
+            var name = (_className ??= new StringBuilder(256)).Clear();
             GetClassName(hWnd, name, name.Capacity);
             return name.ToString() is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd"
                 or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow");

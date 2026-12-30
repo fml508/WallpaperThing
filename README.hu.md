@@ -7,9 +7,10 @@
 
 A program képeket és videókat állít be asztali háttérként, és a megadott időközönként váltogatja őket. Többplatformos fejlesztőeszközökkel készült, de jelenleg **kizárólag Windowson** fut.
 
-**Jelenlegi fejlesztési verzió:** v2.5.0 (Windows EXE-verzió: 2.5.0.0)
+**Jelenlegi fejlesztési verzió:** v2.6.1 (Windows EXE-verzió: 2.6.1.0)
 
-### Funkciók (v2.5.0)
+### Funkciók (v2.6.1)
+- **Háttértár-optimalizálás:** opcionális, közös, méretkorlátos RAM-cache a tömörített médiafájlokhoz, mappaméret és elérhető RAM szerinti ajánlás, kísérleti memóriaalapú videóképkocka-kérés közvetlen váltás tartalék megoldással, választható PNG-kompatibilitási mód, képkockafelbontás és élő logikai I/O/cache diagnosztika.
 
 **Háttérképek**
 - **Képek:** `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp` (kis- és nagybetűtől függetlenül)
@@ -164,30 +165,21 @@ A teljes verziótörténet angol és magyar nyelven a [CHANGELOG.md](CHANGELOG.m
 
 ## Tesztelés és ellenőrzés
 
-A v2.4.0 offline tesztcsomagjában **49 ellenőrzésből mind a 49 sikeres** volt a fejlesztő Windows-környezetében:
-
-| Tesztcsoport | Eredmény |
-| --- | ---: |
-| Online forrásadapterek és letöltés-ellenőrzés (v2.3.0) | 14/14 sikeres |
-| DesktopHut és hálózati védelem (v2.4.0) | 23/23 sikeres |
-| Előnézeti gyorsítótár és előnézeti kérések optimalizálása (v2.4.0) | 12/12 sikeres |
-| **Összesen** | **49/49 sikeres** |
-
-Az offline regressziós tesztek futtatása a repository gyökérmappájából:
+A v2.6.1 öt tesztprojektje 139 ellenőrzést tartalmaz. Ezek közül 53 az online forrásokat teszteli helyi adatokkal, 9 a PNG-képkockák kezelését, 16 az átmeneti beállításokat, 23 a gyorsítótárat és 38 az effektek befejezését és megszakítását. A repó gyökeréből futtasd őket.
 
 ```powershell
 dotnet run --project WallpaperEngine\Tests\WallpaperSources.Tests.csproj
 dotnet run --project Tests\WallpaperTransitions.Tests\WallpaperTransitions.Tests.csproj
 dotnet run --project Tests\WallpaperTransitionOptions.Tests\WallpaperTransitionOptions.Tests.csproj
+dotnet run --project Tests\WallpaperStorage.Tests\WallpaperStorage.Tests.csproj
+dotnet run --project Tests\WallpaperEffects.Tests -c Release
 ```
 
-A fejlesztő a v2.4.1-ben 58/58 offline ellenőrzés sikerét igazolta. Az új v2.5.0 beállítási projekt 16 ellenőrzést ad hozzá; futtasd mindhárom tesztcsomagot a friss kódon. Az effekteket és az erőforrás-használatot manuálisan ellenőrizd Windowson, különösen az elmosódást és a pixelesedést.
+A külön memóriateszthez válassz legalább két másodperces, helyi H.264-videót. A teszt a LibVLC segédlejátszót és a képkockák felszabadítását vizsgálja. A teljes Windows-alkalmazásban külön ellenőrizd a privát memória és a .NET-memória alakulását a gyorsítótár feltöltése után.
 
-A v2.4.1 képkocka-életciklus regressziós projektje kilenc offline ellenőrzést tartalmaz. Futtasd helyben; a videós átmenetekhez manuális Windows-lejátszási teszt is szükséges.
-
-A tesztekhez nincs szükség élő háttérképoldalakra. A HTML-mintaadatokat, források elkülönítését, biztonságos letöltéskezelést, kéréskorlátokat, HTTP-válaszok kezelését, forráskapcsolókat, gyorsítótárazást, érvénytelen előnézeteket és megszakítást ellenőrzik. A tesztprojekt és forrásfájljai a repositoryba tartoznak; a generált `bin/` és `obj/` mappák nem.
-
-A háttérlejátszást, a teljes méretű alkalmazás esetén történő erőforrás-felszabadítást és a hálózati megosztásról történő médialejátszást Windows 10-es virtuális gépen is manuálisan tesztelték. Az online böngészőt és a DesktopHut letöltését/lejátszását Windows alatt manuálisan ellenőrizték. Ezek a megfigyelések nem garantálják a kompatibilitást minden Windows-verzióval, grafikus illesztőprogrammal, médiafájllal vagy jövőbeli weboldal-változással.
+```powershell
+dotnet run --project Tests\WallpaperFrameStress.Tests -c Release -- "C:\Videos\test.mp4" 150
+```
 
 ### Manuális ellenőrzések kiadás előtt
 1. Állíts egy alkalmazást teljes méretűre, majd állítsd vissza: ellenőrizd az erőforrások felszabadítását és a videó folytatási pozícióját.

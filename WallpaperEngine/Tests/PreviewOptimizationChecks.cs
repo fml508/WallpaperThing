@@ -114,6 +114,20 @@ internal static class PreviewOptimizationChecks
             try { await cancelHttp.GetThumbnailAsync(img, domains, page, cancelled.Token); }
             catch (OperationCanceledException) { }
             Check(sent == 0, "cancelled preview sends no request");
+            var weighted = new TimedCache<string,string>(TimeSpan.FromSeconds(10), 3, 5, clock);
+            weighted.Set("a", "1", 3);
+            weighted.Set("b", "2", 2);
+            weighted.Set("a", "3", 1);
+            weighted.Set("c", "4", 2);
+            Check(weighted.TryGet("b", out _) && weighted.TryGet("a", out var value) && value=="3",
+                "cache replacement updates total weight and insertion order");
+            weighted.Set("d", "5", 2);
+            Check(!weighted.TryGet("b", out _) && weighted.TryGet("c", out _), "oldest eligible item evicted");
+            weighted.Remove("c");
+            weighted.Set("e", "6", 2);
+            Check(weighted.TryGet("a",out _) && weighted.TryGet("e",out _), "removed weights are reusable");
+            clock.Advance(TimeSpan.FromSeconds(10));
+            Check(!weighted.TryGet("a",out _) && !weighted.TryGet("e",out _), "expiration at TTL boundary");
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }

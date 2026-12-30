@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WallpaperEngine.Views.PerformanceWindow"
+        Title="WallpaperThing – Teljesítmény és diagnosztika"
+        Width="590" Height="615" MinWidth="400" MinHeight="360">
+    <ScrollViewer>
+        <StackPanel Margin="20" Spacing="12">
+            <TextBlock Text="Teljesítmény" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock Name="ProcessText" TextWrapping="Wrap"/>
+            <TextBlock Name="MemoryText" TextWrapping="Wrap"/>
+            <Separator/>
+            <TextBlock Text="Média RAM-cache" FontWeight="SemiBold"/>
+            <TextBlock Name="CacheText" TextWrapping="Wrap"/>
+            <ProgressBar Name="CacheProgress" Minimum="0" Maximum="100"/>
+            <Button Content="Gyorsítótár ürítése" Click="ClearCache_Click"/>
+            <Separator/>
+            <TextBlock Text="Átmeneti képkockák" FontWeight="SemiBold"/>
+            <TextBlock Name="SnapshotText" TextWrapping="Wrap"/>
+            <TextBlock Text="A folyamat I/O számlálói logikai műveletek (nem kizárólag fizikai SSD-írások). A cache számlálói az alkalmazás által végzett betöltéseket mutatják." TextWrapping="Wrap" Opacity="0.75"/>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

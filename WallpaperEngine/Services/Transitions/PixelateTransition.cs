@@ -14,6 +14,7 @@ internal sealed class PixelateTransition : FrameTransition
     private Image? _a, _b;
     private Bitmap? _originalA, _originalB, _smallA, _smallB;
     private BitmapInterpolationMode _modeA, _modeB;
+    private bool _pixel;
     public PixelateTransition(TimeSpan duration) : base(duration) { }
 
     protected override void Begin(Visual from, Visual to)
@@ -40,6 +41,8 @@ internal sealed class PixelateTransition : FrameTransition
         a.Opacity = 1; b.Opacity = p;
         if (_a == null || _b == null || _smallA == null || _smallB == null) return;
         bool pixel = p >= .2 && p < .8;
+        if (pixel == _pixel) return;
+        _pixel = pixel;
         _a.Source = pixel ? _smallA : _originalA;
         _b.Source = pixel ? _smallB : _originalB;
         RenderOptions.SetBitmapInterpolationMode(_a, pixel ? BitmapInterpolationMode.None : _modeA);
@@ -52,6 +55,8 @@ internal sealed class PixelateTransition : FrameTransition
         if (_b != null) { _b.Source = _originalB; RenderOptions.SetBitmapInterpolationMode(_b, _modeB); }
         if (!ReferenceEquals(_smallA, _originalA)) _smallA?.Dispose();
         if (!ReferenceEquals(_smallB, _originalB)) _smallB?.Dispose();
-        _smallA = _smallB = null;
+        _smallA = _smallB = _originalA = _originalB = null;
+        _a = _b = null;
+        _pixel = false;
     }
 }

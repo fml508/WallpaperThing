@@ -52,7 +52,12 @@ public partial class WallpaperBrowserWindow : Window
         FolderText.Text = main.Settings.FolderPath;
         _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         _previewTimer.Tick += (_, _) => RefreshViewport();
-        _previewTimer.Start();
+        ResultsList.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => WakePreviews());
+        ResultsList.SizeChanged += (_, _) => WakePreviews();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty || e.Property == IsVisibleProperty) WakePreviews();
+        };
         Closed += (_, _) =>
         {
             _previewTimer?.Stop();
@@ -65,6 +70,7 @@ public partial class WallpaperBrowserWindow : Window
         {
             FolderText.Text = main.Settings.FolderPath;
             UpdateControls();
+            WakePreviews();
         };
     }
 
@@ -138,11 +144,19 @@ public partial class WallpaperBrowserWindow : Window
         RefreshViewport();
     }
 
+    private void WakePreviews()
+    {
+        if (_closed || _busy || _previewTimer == null || _browser == null || _browser.Cards.Count == 0) return;
+        _previewTimer.Start();
+    }
+
     // Rectangles are relative to the actual scroll viewport, not to the
     // entire WrapPanel, so offscreen cards do not trigger downloads.
     private void RefreshViewport()
     {
+        _previewTimer?.Stop();
         if (_browser == null || _closed) return;
+        bool waitingForLayout = false;
         if (!_busy)
         {
             if (!IsVisible || WindowState == Avalonia.Controls.WindowState.Minimized)
@@ -169,7 +183,9 @@ public partial class WallpaperBrowserWindow : Window
                         .ThenBy(x => x.Position!.Value.Y).ThenBy(x => x.Position!.Value.X)
                         .Select(x => x.Card!).ToArray();
                     _browser.UpdateViewport(visible);
+                    waitingForLayout = containers.Length == 0;
                 }
+                else waitingForLayout = true;
             }
         }
         var previewMessage = _browser.PreviewSummary;
@@ -177,6 +193,7 @@ public partial class WallpaperBrowserWindow : Window
         PreviewStatusText.IsVisible = !string.IsNullOrEmpty(previewMessage);
         CancelButton.IsEnabled = _busy || _browser.CanCancelPreviews;
         RetryPreviewsButton.IsEnabled = !_busy && _browser.Cards.Count > 0;
+        if (waitingForLayout || _browser.CanCancelPreviews) WakePreviews();
     }
 
     private Task SearchAsync(bool reset) => RunAsync(async ct =>
@@ -251,15 +268,19 @@ public partial class WallpaperBrowserWindow : Window
             DownloadProgressBar.IsIndeterminate = false;
             DownloadProgressBar.Value = 100;
             DownloadText.Text = $"Letöltve: {Path.GetFileName(path)}";
-            if (_main.IsInMediaFolder(path)) _main.RefreshMediaLibrary();
+            if (_main.IsInMediaFolder(path)) await _main.RefreshMediaLibraryAsync();
             else DownloadText.Text += "\nA célmappa időközben megváltozott.";
         }, detail: true);
     }
 
-    private void Apply_Click(object? sender, RoutedEventArgs e)
+    private async void Apply_Click(object? sender, RoutedEventArgs e)
     {
         if (_downloadedPath == null || _main == null) return;
-        DownloadText.Text = _main.ShowDownloadedWallpaper(_downloadedPath)
+        ApplyButton.IsEnabled = false;
+        var path = _downloadedPath;
+        bool applied = await _main.ShowDownloadedWallpaperAsync(path);
+        if (_closed || _downloadedPath != path) return;
+        DownloadText.Text = applied
             ? "Beállítva. A szokásos diavetítés tovább működik."
             : "Nem állítható be most. Ellenőrizd a médiamappát, vagy próbáld újra.";
         UpdateControls();
@@ -310,6 +331,7 @@ public partial class WallpaperBrowserWindow : Window
             {
                 DownloadProgressBar.IsIndeterminate = false;
                 UpdateControls();
+                WakePreviews();
             }
             done.TrySetResult();
         }

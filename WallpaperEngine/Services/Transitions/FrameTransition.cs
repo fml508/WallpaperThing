@@ -28,7 +28,7 @@ internal abstract class FrameTransition : IPageTransition
             if (restored) return;
             restored = true;
             try { End(); }
-            finally { a.Restore(); b.Restore(); }
+            finally { a.Restore(); b.Restore(); _firstVisual = null; }
         }
 
         // Cancellation is synchronous on the UI thread in MainWindow.CancelLoad.
@@ -63,13 +63,17 @@ internal abstract class FrameTransition : IPageTransition
     protected virtual void End() { }
     protected abstract void Apply(Visual a, Visual b, double p, double w, double h, bool forward);
 
-    protected static void Transform(Visual v, double sx = 1, double sy = 1, double x = 0, double y = 0,
+    private readonly MatrixTransform _first = new(), _second = new();
+    private Visual? _firstVisual;
+    protected void Transform(Visual v, double sx = 1, double sy = 1, double x = 0, double y = 0,
         double angle = 0, double shear = 0)
     {
         double r = angle * Math.PI / 180;
         double c = Math.Cos(r), s = Math.Sin(r);
-        v.RenderTransform = new MatrixTransform(new Matrix(sx * c, sx * s,
-            -sy * s + shear, sy * c, x, y));
+        _firstVisual ??= v;
+        var transform = ReferenceEquals(v, _firstVisual) ? _first : _second;
+        transform.Matrix = new Matrix(sx * c, sx * s, -sy * s + shear, sy * c, x, y);
+        if (!ReferenceEquals(v.RenderTransform, transform)) v.RenderTransform = transform;
     }
 
     private sealed class VisualState

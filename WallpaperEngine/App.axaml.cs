@@ -45,13 +45,23 @@ namespace WallpaperEngine
             }
         }
 
+        private bool _exiting;
         private MainWindowViewModel? _wallpapers;
         private SettingsWindow? _settingsWindow;
         private WallpaperBrowserWindow? _browserWindow;
+        private PerformanceWindow? _performanceWindow;
+        private void Performance_Clicked(object? sender, System.EventArgs e)
+        {
+            if (_exiting || _wallpapers == null) return;
+            if (_performanceWindow != null) { _performanceWindow.Activate(); return; }
+            _performanceWindow = new PerformanceWindow(_wallpapers.MediaCache);
+            _performanceWindow.Closed += (_,_) => _performanceWindow = null;
+            _performanceWindow.Show();
+        }
 
         private void WallpaperBrowser_Clicked(object? sender, System.EventArgs e)
         {
-            if (_wallpapers == null) return;
+            if (_exiting || _wallpapers == null) return;
             if (_browserWindow != null) { _browserWindow.Activate(); return; }
             _browserWindow = new WallpaperBrowserWindow(_wallpapers);
             _browserWindow.Closed += (_, _) => _browserWindow = null;
@@ -74,7 +84,7 @@ namespace WallpaperEngine
 
         private void Settings_Clicked(object? sender, System.EventArgs e)
         {
-            if (_wallpapers == null) return;
+            if (_exiting || _wallpapers == null) return;
 
             if (_settingsWindow != null)
             {
@@ -91,6 +101,10 @@ namespace WallpaperEngine
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
+                if (_exiting) return;
+                _exiting = true;
+                _settingsWindow?.Close();
+                _performanceWindow?.Close();
                 if (_browserWindow != null)
                     await _browserWindow.CloseAndDrainAsync();
                 if (_wallpapers != null)

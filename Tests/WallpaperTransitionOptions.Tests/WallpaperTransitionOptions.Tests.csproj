@@ -9,5 +9,6 @@
     <Compile Include="../../WallpaperEngine/Services/Transitions/TransitionOptions.cs" Link="TransitionOptions.cs" />
     <Compile Include="../../WallpaperEngine/Services/AppSettings.cs" Link="AppSettings.cs" />
     <Compile Include="../../WallpaperEngine/Services/Log.cs" Link="Log.cs" />
+    <Compile Include="../../WallpaperEngine/Services/Caching/CacheSizeAdvisor.cs" Link="CacheSizeAdvisor.cs" />
   </ItemGroup>
 </Project>

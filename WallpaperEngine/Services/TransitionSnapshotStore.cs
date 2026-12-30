@@ -12,6 +12,7 @@ public sealed class TransitionSnapshotStore
     private readonly string _directory;
     private readonly object _gate = new();
     private Pending? _pending;
+    private bool _hasDirectory;
 
     private sealed record Pending(string Path, TaskCompletionSource<bool> Completion);
 
@@ -37,6 +38,7 @@ public sealed class TransitionSnapshotStore
     {
         ct.ThrowIfCancellationRequested();
         Directory.CreateDirectory(_directory);
+        _hasDirectory = true;
         var pending = new Pending(Path.Combine(_directory, Guid.NewGuid().ToString("N") + ".png"),
             new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously));
         lock (_gate)
@@ -74,7 +76,9 @@ public sealed class TransitionSnapshotStore
         lock (_gate)
         {
             if (_pending != null) throw new InvalidOperationException("Capture still pending.");
+            if (!_hasDirectory) return;
             if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+            _hasDirectory = false;
         }
     }
 }

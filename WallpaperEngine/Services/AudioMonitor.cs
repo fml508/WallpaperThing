@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 namespace WallpaperEngine.Services
 {
     // Ad-e hangot masik program az alapertelmezett kimeneten (Windows Core Audio)
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static class AudioMonitor
     {
         private static DateTime _lastSound = DateTime.MinValue;
@@ -24,33 +25,43 @@ namespace WallpaperEngine.Services
 
         private static bool HasSound()
         {
-            var enumerator = (IMMDeviceEnumerator)new DeviceEnumerator();
-            enumerator.GetDefaultAudioEndpoint(0, 1, out IMMDevice device);
-            Guid iid = typeof(IAudioSessionManager2).GUID;
-            device.Activate(ref iid, 23, IntPtr.Zero, out object activated);
-            ((IAudioSessionManager2)activated).GetSessionEnumerator(out IAudioSessionEnumerator sessions);
-            sessions.GetCount(out int count);
-
-            bool found = false;
-            for (int i = 0; i < count && !found; i++)
+            IMMDeviceEnumerator? enumerator = null;
+            IMMDevice? device = null;
+            IAudioSessionEnumerator? sessions = null;
+            object? activated = null;
+            try
             {
-                sessions.GetSession(i, out object session);
-                var control = (IAudioSessionControl2)session;
-                control.GetState(out int state);
-                control.GetProcessId(out uint pid);
-                if (state == 1 && pid != 0 && pid != Environment.ProcessId)
+                enumerator = (IMMDeviceEnumerator)new DeviceEnumerator();
+                enumerator.GetDefaultAudioEndpoint(0, 1, out device);
+                Guid iid = typeof(IAudioSessionManager2).GUID;
+                device.Activate(ref iid, 23, IntPtr.Zero, out activated);
+                ((IAudioSessionManager2)activated).GetSessionEnumerator(out sessions);
+                sessions.GetCount(out int count);
+                for (int i = 0; i < count; i++)
                 {
-                    ((IAudioMeterInformation)session).GetPeakValue(out float peak);
-                    found = peak > 0.001f;
+                    object? session = null;
+                    try
+                    {
+                        sessions.GetSession(i, out session);
+                        var control = (IAudioSessionControl2)session;
+                        control.GetState(out int state);
+                        if (state != 1) continue;
+                        control.GetProcessId(out uint pid);
+                        if (pid == 0 || pid == Environment.ProcessId) continue;
+                        ((IAudioMeterInformation)session).GetPeakValue(out float peak);
+                        if (peak > 0.001f) return true;
+                    }
+                    finally { if (session != null) Marshal.ReleaseComObject(session); }
                 }
-                Marshal.ReleaseComObject(session);
+                return false;
             }
-
-            Marshal.ReleaseComObject(sessions);
-            Marshal.ReleaseComObject(activated);
-            Marshal.ReleaseComObject(device);
-            Marshal.ReleaseComObject(enumerator);
-            return found;
+            finally
+            {
+                if (sessions != null) Marshal.ReleaseComObject(sessions);
+                if (activated != null) Marshal.ReleaseComObject(activated);
+                if (device != null) Marshal.ReleaseComObject(device);
+                if (enumerator != null) Marshal.ReleaseComObject(enumerator);
+            }
         }
 
         [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]

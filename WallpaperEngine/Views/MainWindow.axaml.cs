@@ -13,6 +13,9 @@ using Avalonia.Platform;
 using LibVLCSharp.Shared;
 using WallpaperEngine.Services;
 using WallpaperEngine.Services.Transitions;
+using WallpaperEngine.Services.Caching;
+using WallpaperEngine.Services.Rendering;
+using WallpaperEngine.Services.Performance;
 using WallpaperEngine.ViewModels;
 using MediaPlayer = LibVLCSharp.Shared.MediaPlayer;
 
@@ -27,6 +30,11 @@ namespace WallpaperEngine.Views
         private readonly LibVLC? _libVlc;
         private readonly MediaPlayer? _player;
         private readonly TransitionSnapshotStore _snapshots = new();
+        private readonly MediaRamCache _cache = null!;
+        private volatile SnapshotMode _snapshotMode = SnapshotMode.Memory;
+        private volatile int _snapshotHeight = 1080;
+        private Stream? _mediaStream;
+        private StreamMediaInput? _mediaInput;
         private Task _videoQueue = Task.CompletedTask;
         private CancellationTokenSource? _load;
         private IntPtr _hwnd;
@@ -37,6 +45,11 @@ namespace WallpaperEngine.Views
         private bool _released;
         private bool _closing;
         private PlaybackAction _action;
+        private volatile bool _statePending;
+        private long _lastStatePoll;
+        private Task? _shutdown;
+        private static int _liveImages;
+        internal static int LiveImages => Volatile.Read(ref _liveImages);
 
         // Csak a sorosított videóműveletek használják.
         private string? _playing;
@@ -50,9 +63,10 @@ namespace WallpaperEngine.Views
 
         public MainWindow() => InitializeComponent();
 
-        public MainWindow(Screen screen, LibVLC libVlc) : this()
+        public MainWindow(Screen screen, LibVLC libVlc, MediaRamCache cache) : this()
         {
             _screen = screen;
+            _cache = cache;
             _libVlc = libVlc;
             _player = new MediaPlayer(libVlc)
             {
@@ -91,9 +105,20 @@ namespace WallpaperEngine.Views
             }
         }
 
+        public void ConfigureStorage(SnapshotMode mode, int maxHeight)
+        {
+            _snapshotMode = mode;
+            _snapshotHeight = maxHeight is 480 or 720 or 1080 or 1440 or 2160 ? maxHeight : 1080;
+        }
+
         public void ShowMedia(string file, TransitionOptions transition, bool audio)
         {
             if (_closing || (file == _file && audio == _audio)) return;
+            if (file == _file && !MainWindowViewModel.IsVideo(file))
+            {
+                _audio = audio;
+                return;
+            }
             bool sameFile = file == _file;
             _file = file;
             _audio = audio;
@@ -117,7 +142,9 @@ namespace WallpaperEngine.Views
             _load = operation;
             var ct = operation.Token;
             var audio = _audio;
-            var effect = TransitionRegistry.Create(transition);
+            var effect = _snapshotMode == SnapshotMode.Disabled &&
+                (MainWindowViewModel.IsVideo(file) || VideoLayer.IsVisible)
+                ? null : TransitionRegistry.Create(transition);
             Bitmap? unowned = null;
             try
             {
@@ -158,8 +185,7 @@ namespace WallpaperEngine.Views
                         {
                             VideoLayer.IsVisible = false;
                             // Prime the next video muted while the outgoing still is visible.
-                            // The same native player is reused; there is never a second decoder
-                            // created solely for the effect.
+                            // Playback uses the same HWND player. Memory capture has a temporary decoder.
                             var prepared = await QueueVideoAsync(async () =>
                             {
                                 if (!StartVideo(file, audio, ct)) return (false, (Bitmap?)null);
@@ -228,7 +254,7 @@ namespace WallpaperEngine.Views
                     unowned = await Task.Run(() =>
                     {
                         ct.ThrowIfCancellationRequested();
-                        using var stream = File.OpenRead(file);
+                        using var stream = _cache.TryOpen(file, ct) ?? File.OpenRead(file);
                         return Bitmap.DecodeToWidth(stream, width);
                     }, ct);
                     if (!Current(ct)) return;
@@ -333,22 +359,36 @@ namespace WallpaperEngine.Views
                 // the aspect ratio up to integer rounding.
                 uint vw = 0, vh = 0;
                 if (!_player.Size(0, ref vw, ref vh) || vw == 0 || vh == 0) return null;
-                uint maxW = (uint)Math.Clamp(_screen?.Bounds.Width ?? 1920, 1, 3840);
-                uint maxH = (uint)Math.Clamp(_screen?.Bounds.Height ?? 1080, 1, 2160);
+                int maxHeight = _snapshotHeight;
+                uint maxW = (uint)Math.Clamp(_screen?.Bounds.Width ?? 1920, 1, maxHeight * 16 / 9);
+                uint maxH = (uint)Math.Clamp(_screen?.Bounds.Height ?? 1080, 1, maxHeight);
                 double scale = Math.Min(1, Math.Min((double)maxW / vw, (double)maxH / vh));
                 uint width = Math.Max(1u, (uint)(vw * scale));
                 uint height = Math.Max(1u, (uint)(vh * scale));
+                if (_snapshotMode == SnapshotMode.Disabled) return null;
+                if (_snapshotMode == SnapshotMode.Memory)
+                {
+                    if (_playing == null || _libVlc == null) return null;
+                    if (_player.State == VLCState.Playing) _player.SetPause(true);
+                    var frame = await MemoryFrameProvider.CaptureAsync(_libVlc, _cache, _playing,
+                        Math.Max(0, _player.Time), width, height, ct).ConfigureAwait(false);
+                    if (frame == null) StorageDiagnostics.FailedFrame();
+                    else StorageDiagnostics.MemoryFrame();
+                    return frame; // Never fall back to a PNG in memory-only mode.
+                }
                 return await _snapshots.CaptureAsync(
                     path => _player.TakeSnapshot(0, path, width, height),
                     path =>
                     {
                         using var stream = File.OpenRead(path);
+                        StorageDiagnostics.Png(stream.Length);
                         return new Bitmap(stream);
                     }, SnapshotTimeout, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception e)
             {
+                StorageDiagnostics.FailedFrame();
                 Log.Write($"Videóátmenet képkockája nem olvasható: {e.Message}");
                 return null;
             }
@@ -356,6 +396,7 @@ namespace WallpaperEngine.Views
 
         public void Apply(PlaybackAction action)
         {
+            if (_action != action) _statePending = true;
             _action = action;
             SlideshowBlocked = action >= PlaybackAction.Pause;
             if (_closing) return;
@@ -380,32 +421,41 @@ namespace WallpaperEngine.Views
             {
                 // While a long image decode is pending, an outgoing visible video
                 // can still be paused/muted. No hidden or priming video is touched.
-                if (action >= PlaybackAction.Mute)
+                if (_statePending && action >= PlaybackAction.Mute)
                     QueuePlaybackState(forceMute: true);
                 return;
             }
-            QueuePlaybackState();
+            // Recheck looping media occasionally, but avoid scheduling work on
+            // every state timer tick for a settled player.
+            if (_statePending || Environment.TickCount64 - _lastStatePoll >= 3000)
+                QueuePlaybackState();
         }
 
         private void QueuePlaybackState(bool forceMute = false)
         {
+            _lastStatePoll = Environment.TickCount64;
+            _statePending = false;
             bool pause = _action == PlaybackAction.Pause;
             bool mute = forceMute || !_audio || _action == PlaybackAction.Mute;
             Enqueue(() =>
             {
                 if (_player == null) return;
-                if (_player.State == VLCState.Playing && _seekTo > 0)
+                var state = _player.State;
+                if (state is not (VLCState.Playing or VLCState.Paused))
+                {
+                    _statePending = true;
+                    return;
+                }
+                if (state == VLCState.Playing && _seekTo > 0)
                 {
                     _player.Time = _seekTo;
                     _seekTo = 0;
                 }
-                if (_player.State is VLCState.Playing or VLCState.Paused)
-                {
-                    // Set mute before resuming to avoid a short sound burst.
-                    if (_player.Mute != mute) _player.Mute = mute;
-                    if (pause && _player.State == VLCState.Playing) _player.SetPause(true);
-                    else if (!pause && _player.State == VLCState.Paused) _player.SetPause(false);
-                }
+                // Set mute before resuming to avoid a short sound burst.
+                if (_player.Mute != mute) _player.Mute = mute;
+                if (pause && state == VLCState.Playing) _player.SetPause(true);
+                else if (!pause && state == VLCState.Paused) _player.SetPause(false);
+                if (_seekTo > 0) _statePending = true;
             });
         }
 
@@ -423,12 +473,12 @@ namespace WallpaperEngine.Views
             ClearImages();
             VideoLayer.IsVisible = false;
             DesktopHost.SetVisible(_hwnd, false);
-            GC.Collect();
         }
 
-        public async Task ShutdownAsync()
+        public Task ShutdownAsync() => _shutdown ??= ClosePlayerAsync();
+
+        private async Task ClosePlayerAsync()
         {
-            if (_closing) return;
             _closing = true;
             CancelLoad();
             ClearImages();
@@ -436,11 +486,14 @@ namespace WallpaperEngine.Views
             Enqueue(() =>
             {
                 // Stop must finish before detaching callbacks or disposing the player.
-                StopNative();
-                if (_player != null)
+                try { StopNative(); }
+                finally
                 {
-                    _player.SnapshotTaken -= OnSnapshotTaken;
-                    _player.Dispose();
+                    if (_player != null)
+                    {
+                        try { _player.SnapshotTaken -= OnSnapshotTaken; }
+                        finally { _player.Dispose(); }
+                    }
                 }
             });
             // Do not return before the player finishes: the ViewModel owns the
@@ -465,7 +518,9 @@ namespace WallpaperEngine.Views
             NormalizeImages();
             var old = ImageLayer.Children.OfType<Image>().FirstOrDefault();
             var next = new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
-            ImageLayer.Children.Add(next);
+            try { ImageLayer.Children.Add(next); }
+            catch { next.Source = null; bitmap.Dispose(); throw; }
+            Interlocked.Increment(ref _liveImages);
             try
             {
                 if (old != null && effect != null)
@@ -490,13 +545,14 @@ namespace WallpaperEngine.Views
 
         private void ClearImages()
         {
-            foreach (var image in ImageLayer.Children.OfType<Image>().ToArray())
-                RemoveImage(image);
+            while (ImageLayer.Children.Count != 0)
+                RemoveImage((Image)ImageLayer.Children[^1]);
         }
 
         private void RemoveImage(Image image)
         {
-            ImageLayer.Children.Remove(image);
+            if (!ImageLayer.Children.Remove(image)) return;
+            Interlocked.Decrement(ref _liveImages);
             var bitmap = image.Source as Bitmap;
             image.Source = null;
             bitmap?.Dispose();
@@ -519,22 +575,57 @@ namespace WallpaperEngine.Views
             _playing = file;
             _savedTime = Math.Max(0, startAt);
             _seekTo = _savedTime;
-            using var media = new Media(_libVlc, file, FromType.FromPath);
-            media.AddOption(":input-repeat=65535");
-            if (!audio) media.AddOption(":no-audio");
-            if (file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
-                media.AddOption(":demux=avformat");
-
-            _player.Mute = true;
-            bool played = _player.Play(media);
-            _player.Mute = true;
-            if (!played) Log.Write($"A lejatszas nem indult el: {file}");
-            return played;
+            bool PlayMedia(Media media)
+            {
+                media.AddOption(":input-repeat=65535");
+                if (!audio) media.AddOption(":no-audio");
+                if (file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+                    media.AddOption(":demux=avformat");
+                _player.Mute = true;
+                bool ok = _player.Play(media);
+                _player.Mute = true;
+                return ok;
+            }
+            try
+            {
+                _mediaStream = _cache.TryOpen(file, ct);
+                ct.ThrowIfCancellationRequested();
+                if (_mediaStream != null)
+                {
+                    _mediaInput = new StreamMediaInput(_mediaStream);
+                    using var media = new Media(_libVlc, _mediaInput);
+                    if (PlayMedia(media)) return true;
+                    StopNative();
+                }
+                ct.ThrowIfCancellationRequested();
+                using var direct = new Media(_libVlc, file, FromType.FromPath);
+                if (PlayMedia(direct)) return true;
+                StopNative();
+                Log.Write($"A lejatszas nem indult el: {file}");
+                return false;
+            }
+            catch
+            {
+                StopNative();
+                throw;
+            }
         }
 
         private void StopNative()
         {
-            _player?.Stop();
+            // Keep the managed input alive until native playback has stopped
+            // and the retained media reference has been detached.
+            if (_player != null)
+            {
+                _player.Stop();
+                _player.Media = null;
+            }
+            var input = _mediaInput;
+            var stream = _mediaStream;
+            _mediaInput = null;
+            _mediaStream = null;
+            try { input?.Dispose(); }
+            finally { stream?.Dispose(); }
             try { _snapshots.CleanupAfterStop(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             { Log.Write($"Átmeneti képkockák takarítása sikertelen: {e.Message}"); }

@@ -32,7 +32,7 @@ public sealed class WallpaperHttpClient : IDisposable
             ConnectTimeout = TimeSpan.FromSeconds(15)
         }) { Timeout = Timeout.InfiniteTimeSpan };
         _client.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "WallpaperThing/2.4 (+https://github.com/fml508/WallpaperThing)");
+            "WallpaperThing/2.6.1 (+https://github.com/fml508/WallpaperThing)");
     }
 
     public static bool IsAllowed(Uri? uri, IReadOnlyList<string> domains) =>
@@ -139,7 +139,8 @@ public sealed class WallpaperHttpClient : IDisposable
         CancellationToken ct)
     {
         if (response.Content.Headers.ContentLength > limit) throw new IOException("Túl nagy válasz.");
-        using var output = new MemoryStream();
+        int capacity = response.Content.Headers.ContentLength is long length && length > 0 ? (int)length : 0;
+        using var output = new MemoryStream(capacity);
         await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         var buffer = new byte[16384];
         int n;
@@ -148,7 +149,8 @@ public sealed class WallpaperHttpClient : IDisposable
             if (output.Length + n > limit) throw new IOException("Túl nagy válasz.");
             output.Write(buffer, 0, n);
         }
-        return output.ToArray();
+        // Avoid a second large allocation for responses with an exact content length.
+        return output.Length == output.Capacity ? output.GetBuffer() : output.ToArray();
     }
     public void Dispose() => _client.Dispose();
 }

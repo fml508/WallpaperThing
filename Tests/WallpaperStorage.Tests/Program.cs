@@ -1,0 +1,77 @@
+using WallpaperEngine.Services.Caching;
+int count=0;
+void Check(bool ok,string message)
+{
+    if(!ok) throw new Exception("FAIL: "+message);
+    Console.WriteLine("PASS: "+message); count++;
+}
+const long MiB=CacheSizeAdvisor.MiB;
+Check(CacheSizeAdvisor.Recommend(546_164_473,8*1024*MiB)==1024,"521 MiB library recommends 1 GiB if available");
+Check(CacheSizeAdvisor.Recommend(546_164_473,2*1024*MiB)==512,"recommendation respects available RAM");
+Check(CacheSizeAdvisor.Recommend(100*MiB,400*MiB)==0,"low RAM recommendation disabled");
+Check(CacheSizeAdvisor.ClampLimit(-1)==128 && CacheSizeAdvisor.ClampLimit(90000)==8192,"manual limit boundaries");
+var folder=Path.Combine(Path.GetTempPath(),"WallpaperThingCacheTest-"+Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(folder);
+try
+{
+    var a=Path.Combine(folder,"a.mp4");var b=Path.Combine(folder,"b.png");
+    File.WriteAllBytes(a,new byte[]{1,2,3,4});File.WriteAllBytes(b,new byte[]{5,6});
+    File.WriteAllText(a+".source.json","{}");
+    var advice=CacheSizeAdvisor.Scan(folder,p=>p.EndsWith(".mp4")||p.EndsWith(".png"));
+    Check(advice.MediaCount==2 && advice.MediaBytes==6,"scan excludes sidecar metadata");
+    long avail=8*1024*MiB;
+    var cache=new MediaRamCache(()=>avail);
+    Check(cache.TryOpen(a,CancellationToken.None)==null,"cache defaults disabled");
+    cache.Configure(true,128);
+    using var first=cache.TryOpen(a,CancellationToken.None)!;
+    Check(first.ReadByte()==1 && cache.Stats.DiskBytes==4 && cache.Stats.ResidentBytes==4,"miss loads compressed bytes");
+    using var second=cache.TryOpen(a,CancellationToken.None)!;
+    Check(second.ReadByte()==1 && first.Position==1 && cache.Stats.Hits==1 && cache.Stats.DiskBytes==4,"hit has independent seek position and no cache reload");
+    Check(second.CanWrite==false,"cache bytes read-only");
+    File.WriteAllBytes(a,new byte[]{9,8,7});
+    using(var changed=cache.TryOpen(a,CancellationToken.None)!)
+        Check(changed.ReadByte()==9 && cache.Stats.ResidentBytes==7,"changed file invalidates old entry while lease active");
+    Check(first.ReadByte()==2,"retired lease remains valid");
+    cache.Clear();
+    Check(cache.Stats.Entries==0 && cache.Stats.ResidentBytes==4,"clear retires active entries without freeing leased bytes");
+    first.Dispose();second.Dispose();
+    Check(cache.Stats.ResidentBytes==0,"last lease release frees retired entry");
+    using(var v=cache.TryOpen(b,CancellationToken.None)) Check(v!=null,"second file cached");
+    avail=100*MiB;
+    cache.TrimForPressure();
+    Check(cache.Stats.Entries==0 && cache.Stats.ResidentBytes==0,"memory pressure trims unleased cache");
+    Check(cache.TryOpen(b,CancellationToken.None)==null,"low memory bypasses cache");
+    avail=8*1024*MiB;
+    var huge=Path.Combine(folder,"huge.mp4");
+    using(var fs=File.Create(huge)) fs.SetLength(129*MiB);
+    long read=cache.Stats.DiskBytes;
+    Check(cache.TryOpen(huge,CancellationToken.None)==null && cache.Stats.DiskBytes==read,"oversize file bypass without read");
+    using(var cts=new CancellationTokenSource())
+    {
+        cts.Cancel();
+        try { cache.TryOpen(b,cts.Token); throw new Exception("Expected cancellation"); }
+        catch(OperationCanceledException) { Check(true,"cancelled load does not enter cache"); }
+    }
+    cache.Configure(false,128);
+    Check(cache.Stats.LimitBytes==0 && cache.TryOpen(b,CancellationToken.None)==null,"disable restores direct playback");
+    cache.Configure(true,128);
+    cache.Clear();
+    var before = cache.Stats.DiskBytes;
+    Parallel.For(0, 1000, i =>
+    {
+        using var v = cache.TryOpen(b, default) ?? throw new Exception("missing shared file");
+        if (v.ReadByte()!=5 || v.Position!=1) throw new Exception("stream position shared");
+        v.Dispose(); // Double disposal must release exactly once.
+    });
+    Check(cache.Stats.ActiveLeases==0 && cache.Stats.DiskBytes==before+2, "1000 concurrent readers share one load and balance releases");
+    using (var pending = cache.TryOpen(b,default)!)
+    {
+        cache.Configure(false,128);
+        Check(cache.Stats.ActiveLeases==1 && cache.Stats.Entries==0 && pending.ReadByte()==5, "disable keeps active stream readable");
+    }
+    Check(cache.Stats.ActiveLeases==0 && cache.Stats.ResidentBytes==0, "last retired lease releases bytes on disable");
+    try { CacheSizeAdvisor.Scan(folder,_=>true,new CancellationToken(true)); throw new Exception("missing cancellation"); }
+    catch(OperationCanceledException) { Check(true,"cancelled folder scan stops before enumeration"); }
+    Console.WriteLine($"{count} checks passed.");
+}
+finally { Directory.Delete(folder,true); }

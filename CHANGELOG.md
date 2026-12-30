@@ -6,6 +6,19 @@
 
 ## English
 
+### 2.6.1
+- Fixed retained video frames by detaching the LibVLC error handler on every capture exit. Reused a bounded native buffer and released it on idle or memory pressure.
+- Improved cleanup of players, cache readers, animations and monitor notifications. Reduced polling, directory scans and thumbnail work. Moved folder scans and thumbnail decoding off the UI thread.
+- Added private and managed memory, buffer and resource counters. Fixed the transition settings test project and added cache, effects and video stress tests.
+
+### 2.6.0
+- Added optional shared LRU RAM cache for compressed media, independent stream leases, manual size cap and automatic recommendation from library size and available RAM
+- Added experimental memory-only video frame extraction via a short-lived LibVLC software decoder, direct-switch fallback, optional PNG compatibility mode and disabled video transitions mode
+- Added configurable snapshot resolution and live logical process I/O, cache and snapshot diagnostics
+- Reduced repeated media enumeration with folder-change monitoring and periodic fallback; coalesced repeated log messages and avoided rewriting unchanged settings
+- Preserved the native hardware-accelerated main player, existing transition effects and all online sources
+- Added offline cache and recommendation regression tests; memory-only frame extraction requires Windows playback validation
+
 ### 2.5.0
 - Added 15 transition effects for images and video-frame transitions: Zoom In, Zoom Out, Zoom Fade, Fade to Black, Push, Wipe, Diagonal Slide, Rotate, horizontal and vertical flip, Cube, Circle Reveal, Pixelate, Blur Fade and Glitch
 - Moved transition selection and factories to a central catalog and registry, with modular effect implementations
@@ -80,6 +93,19 @@
 ---
 
 ## Magyar
+
+### 2.6.1
+- A program minden képkockakérés végén leiratkozik a LibVLC hibaeseményéről, így a korábbi képkockák felszabadulhatnak. A korlátozott méretű közös puffert üresjáratban vagy memóriahiány esetén elengedi.
+- Javult a lejátszók, gyorsítótár-olvasók, animációk és kijelzőértesítések lezárása. Ritkult a lekérdezés, a mappák beolvasása és az előnézetek frissítése. A mappák felmérése és a bélyegképek dekódolása háttérszálon fut.
+- A diagnosztika külön jelzi a privát és a .NET-memóriát, a puffer méretét és az aktív erőforrásokat. Javult az átmeneti beállítások tesztprojektje, bővültek a gyorsítótár-, effekt- és videótesztek.
+
+### 2.6.0
+- Opcionális közös LRU RAM-cache a tömörített médiához, független stream-lease-ekkel, kézi méretkorláttal és mappaméret/elérhető RAM alapján számolt ajánlással
+- Kísérleti memóriaalapú videóképkocka-kinyerés rövid életű LibVLC szoftveres dekóderrel, közvetlen váltás tartalék megoldással, opcionális PNG-kompatibilitási és kikapcsolt videós átmeneti móddal
+- Állítható képkockafelbontás és élő logikai folyamat-I/O, cache és képkocka diagnosztika
+- Ritkább médiamappa-beolvasás fájlváltozásfigyeléssel és periodikus tartalék ellenőrzéssel; azonos naplóüzenetek összevonása és változatlan beállítások újraírásának elkerülése
+- A fő natív hardveresen gyorsított lejátszó, a meglévő átmenetek és online források megőrzése
+- Új offline cache- és ajánlási regressziós tesztek; a memóriaalapú képkockakérés Windows-lejátszási ellenőrzést igényel
 
 ### 2.5.0
 - 15 új kép- és videóképkocka-átmenet: nagyítás, kicsinyítés, nagyítás és áttűnés, feketébe áttűnés, kitolás, felfedés, átlós csúsztatás, forgatás, vízszintes és függőleges átfordulás, kockaforgatás, kör alakú felfedés, pixelesedés, elmosódás és áttűnés, valamint Glitch

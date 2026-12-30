@@ -1,14 +1,15 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace WallpaperEngine.Services.WallpaperSources;
 
 // Bounded memory only. Entries expire from insertion, not from repeated reads.
 public sealed class TimedCache<TKey, TValue> where TKey : notnull
 {
-    private sealed record Entry(TValue Value, DateTimeOffset Expires, long Weight);
-    private readonly Dictionary<TKey, Entry> _entries = new();
+    private sealed record Entry(TKey Key, TValue Value, DateTimeOffset Expires, long Weight);
+    private readonly Dictionary<TKey, LinkedListNode<Entry>> _entries = new();
+    private readonly LinkedList<Entry> _expiry = new();
+    private long _weight;
     private readonly object _sync = new();
     private readonly TimeSpan _ttl;
     private readonly int _maxEntries;
@@ -21,31 +22,46 @@ public sealed class TimedCache<TKey, TValue> where TKey : notnull
         _ttl = ttl; _maxEntries = maxEntries; _maxWeight = maxWeight;
         _clock = clock ?? TimeProvider.System;
     }
+    private void RemoveNode(LinkedListNode<Entry> node)
+    {
+        _expiry.Remove(node);
+        _entries.Remove(node.Value.Key);
+        _weight -= node.Value.Weight;
+    }
+
     public bool TryGet(TKey key, out TValue value)
     {
         lock (_sync)
         {
-            if (_entries.TryGetValue(key, out var entry))
+            if (_entries.TryGetValue(key, out var node))
             {
+                var entry = node.Value;
                 if (entry.Expires > _clock.GetUtcNow()) { value = entry.Value; return true; }
-                _entries.Remove(key);
+                RemoveNode(node);
             }
-            value = default!; return false;
+            value = default!;
+            return false;
         }
     }
-    public void Remove(TKey key) { lock (_sync) _entries.Remove(key); }
+
+    public void Remove(TKey key)
+    {
+        lock (_sync)
+            if (_entries.TryGetValue(key, out var node)) RemoveNode(node);
+    }
+
     public void Set(TKey key, TValue value, long weight = 1)
     {
         if (weight <= 0 || weight > _maxWeight) return;
         lock (_sync)
         {
             var now = _clock.GetUtcNow();
-            foreach (var old in _entries.Where(x => x.Value.Expires <= now).Select(x => x.Key).ToArray())
-                _entries.Remove(old);
-            _entries.Remove(key);
-            while (_entries.Count >= _maxEntries || _entries.Values.Sum(x => x.Weight) > _maxWeight - weight)
-                _entries.Remove(_entries.OrderBy(x => x.Value.Expires).First().Key);
-            _entries[key] = new Entry(value, now + _ttl, weight);
+            if (_entries.TryGetValue(key, out var existing)) RemoveNode(existing);
+            while (_expiry.First is { } oldest &&
+                (oldest.Value.Expires <= now || _entries.Count >= _maxEntries || _weight > _maxWeight - weight))
+                RemoveNode(oldest);
+            _entries[key] = _expiry.AddLast(new Entry(key, value, now + _ttl, weight));
+            _weight += weight;
         }
     }
 }

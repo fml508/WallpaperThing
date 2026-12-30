@@ -31,6 +31,20 @@
                 <StackPanel Name="RandomEffectsPanel" Spacing="3"/>
             </StackPanel>
         </Expander>
+        <Expander Header="Memória és háttértár" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="8">
+                <CheckBox Name="CacheEnabledBox" Content="Média RAM-cache engedélyezése"/>
+                <CheckBox Name="CacheAutoBox" Content="Ajánlott cache-méret használata"/>
+                <TextBlock Name="CacheAdviceText" TextWrapping="Wrap"/>
+                <Button Content="Médiamappa felmérése" Click="CacheAdvice_Click"/>
+                <TextBlock Text="Egyéni cache-korlát (MiB):"/>
+                <NumericUpDown Name="CacheLimitNumeric" Minimum="128" Maximum="8192" Increment="128" FormatString="0"/>
+                <TextBlock Text="Videós átmeneti képkockák:"/>
+                <ComboBox Name="SnapshotModeBox" HorizontalAlignment="Stretch"/>
+                <TextBlock Text="Átmeneti képkocka maximális felbontása:"/>
+                <ComboBox Name="SnapshotResolutionBox" HorizontalAlignment="Stretch"/>
+            </StackPanel>
+        </Expander>
         <CheckBox Name="MutedCheckBox" Content="Videó némítása"/>
         <TextBlock Text="Lejátszás" FontWeight="Bold"/>
         <TextBlock Text="Másik alkalmazás előtérben:"/>
