@@ -1,0 +1,119 @@
+# Changelog / Változásnapló
+
+[English](#english) | [Magyar](#magyar)
+
+[README (English)](README.md) · [README (Magyar)](README.hu.md)
+
+## English
+
+### 2.4.0
+- Added DesktopHut as a third online wallpaper source, with original video downloads and source-specific filtering; disabled by default
+- Added persistent per-source enable/disable settings and direct links to provider terms and policies
+- Added shared per-provider request throttling, including CDN requests and redirects
+- Added session-wide provider blocking on HTTP 403 and Retry-After handling for HTTP 429, without automatic retries
+- Added a bounded 10-minute search cache and thumbnail memory cache
+- Optimized preview loading with visible-area prioritization, bounded concurrency and cancellation instead of waiting for the entire result list
+- Improved thumbnail request scheduling while retaining stricter mixed-request spacing and adaptive slowdown after HTTP 429
+- Removed the shared thumbnail batch timeout that could leave later results without previews; individual requests still time out
+- Added a persistent 24-hour thumbnail cache with size and entry limits, expiry and invalid-image cleanup
+- Expanded offline regression coverage for DesktopHut parsing, source preferences, request protections, caching and preview optimization
+- All 49 offline source/downloader regression checks passed on Windows
+
+### 2.3.0
+- Added a native online wallpaper browser with MoeWalls and MotionBGS integration
+- Added a reusable multi-source architecture for future website adapters
+- Parallel search, source filtering, thumbnails, pagination and duplicate-result filtering
+- Direct local downloads with quality selection, progress, cancellation and basic file validation
+- Automatic media library refresh and optional immediate wallpaper selection after downloading
+- Added local source metadata in sidecar JSON files alongside downloaded videos
+- Added AngleSharp for HTML parsing and offline source/downloader test fixtures
+- Added a NuGet-based LibVLC fallback for development when the embedded archive is missing
+
+### 2.2.0
+- Redesigned playback rules for foreground, maximized and fullscreen applications, other-application audio and display sleep
+- Added configurable playback actions: Keep playing, Mute, Pause and Stop, with the strictest applicable rule taking precedence
+- Added maximized-window detection, audio monitoring and display power-state monitoring
+- Added memory/resource release when stopping wallpaper playback; the original Windows background is shown while stopped
+- Resume videos from their previous playback position after stopping
+- Preserve the current wallpaper when applying settings without changing the media folder, and keep the slideshow order unless shuffle mode changes
+- Replaced the previous foreground/fullscreen checkboxes with configurable action selectors; existing users should review the new settings
+
+### 2.1.1
+- Fixed a crash when Windows Explorer restarts; the wallpaper now comes back
+- Fixed: an interrupted LibVLC extraction or an update could leave broken or old libraries in use
+- Errors are now written to `log.txt`
+
+### 2.1.0
+- Optional video audio
+- Rules for foreground and fullscreen programs
+- Fixed image shifting during transitions
+
+### 2.0.0
+- Video wallpapers, transitions and different wallpaper per monitor
+- Follows monitor changes
+- Single-file portable executable with bundled LibVLC
+- Windows 11 24H2 fix
+
+### 1.1.0
+- Multi-monitor support, pause from the tray and start with Windows
+
+### 1.0.0
+- Image slideshow as desktop background: custom folder, interval, shuffle, saved settings
+
+---
+
+## Magyar
+
+### 2.4.0
+- A DesktopHut hozzáadása harmadik online háttérképforrásként, eredeti videók letöltésével és forrásspecifikus szűréssel; alapértelmezetten kikapcsolva
+- Tartósan mentett, forrásonkénti be- és kikapcsolási beállítások, valamint közvetlen hivatkozások a szolgáltatók felhasználási feltételeire és szabályzataira
+- Közös, szolgáltatónkénti kéréskorlátozás, a CDN-kérésekkel és átirányításokkal együtt
+- HTTP 403 esetén a szolgáltató blokkolása az alkalmazás teljes munkamenetére; HTTP 429 esetén a Retry-After kezelése, automatikus újrapróbálkozás nélkül
+- Korlátozott méretű, 10 perces keresési gyorsítótár és memóriában tárolt előnézeti gyorsítótár
+- Az előnézetbetöltés optimalizálása a látható terület előnyben részesítésével, korlátozott párhuzamossággal és megszakítási lehetőséggel, a teljes találati lista betöltésének kivárása helyett
+- Az előnézeti kérések ütemezésének javítása, a vegyes kérések szigorúbb időközének és a HTTP 429 utáni adaptív lassításnak a megtartásával
+- A közös előnézetbetöltési időkorlát eltávolítása, amely miatt a későbbi találatok előnézet nélkül maradhattak; az egyedi kérések időkorlátja megmaradt
+- Tartós, 24 órás lemezes előnézeti gyorsítótár méret- és elemszámkorláttal, lejáratkezeléssel és a hibás képek eltávolításával
+- Az offline regressziós tesztek kibővítése a DesktopHut HTML-feldolgozására, a forrásbeállításokra, a hálózati védelemre, a gyorsítótárazásra és az előnézet-optimalizálásra
+- Mind a 49 offline forrás- és letöltőregressziós ellenőrzés sikeresen lefutott Windows alatt
+
+### 2.3.0
+- Natív online háttérkép-böngésző MoeWalls- és MotionBGS-integrációval
+- Új weboldaladapterek hozzáadását megkönnyítő, újrafelhasználható többforrásos architektúra
+- Párhuzamos keresés, forrásszűrés, előnézeti képek, lapozás és ismétlődő találatok szűrése
+- Közvetlen helyi letöltés minőségválasztással, folyamatjelzéssel, megszakítási lehetőséggel és alapvető fájlellenőrzéssel
+- A médiakönyvtár automatikus frissítése és a letöltött háttér opcionális azonnali beállítása
+- Helyi forrásmetaadatok mentése a letöltött videók melletti JSON-fájlokba
+- AngleSharp hozzáadása HTML-feldolgozáshoz, valamint offline forrás- és letöltőtesztek
+- NuGet-alapú LibVLC tartalék megoldás fejlesztői buildekhez, ha hiányzik a beágyazott archívum
+
+### 2.2.0
+- A lejátszási szabályok átalakítása az előtérben, teljes méretben vagy teljes képernyőn futó alkalmazásokra, más alkalmazások hangjára és a kijelző alvó állapotára
+- Beállítható lejátszási műveletek: Fut tovább, Némítás, Szünet és Leállítás; a legszigorúbb alkalmazható szabály élvez elsőbbséget
+- Teljes méretű ablakok érzékelése, hangfigyelés és a kijelző energiaállapotának figyelése
+- Memória és erőforrások felszabadítása a háttérlejátszás leállításakor; leállított állapotban az eredeti Windows-háttér látható
+- A videók folytatása a leállítás előtti lejátszási pozícióból
+- A jelenlegi háttér megtartása a beállítások alkalmazásakor, ha a médiamappa nem változik; a diavetítés sorrendjének megőrzése, ha a véletlenszerű mód nem változik
+- A korábbi előtér- és teljes képernyős jelölőnégyzetek lecserélése beállítható műveletválasztókra; a meglévő felhasználóknak érdemes átnézniük az új beállításokat
+
+### 2.1.1
+- A Windows Intéző újraindításakor jelentkező összeomlás javítása; a háttérkép ismét megjelenik
+- Javítás: a megszakított LibVLC-kicsomagolás vagy egy frissítés miatt hibás vagy elavult könyvtárak maradhattak használatban
+- A hibák naplózása a `log.txt` fájlba
+
+### 2.1.0
+- Opcionális videóhang
+- Szabályok az előtérben és teljes képernyőn futó programokra
+- A képek átmenetek közbeni elcsúszásának javítása
+
+### 2.0.0
+- Videós háttérképek, átmeneti effektek és monitoronként eltérő háttérkép
+- A monitorok változásainak követése
+- Egyetlen hordozható futtatható fájl beágyazott LibVLC-vel
+- Windows 11 24H2 javítás
+
+### 1.1.0
+- Többmonitoros támogatás, szüneteltetés a tálcaikon menüjéből és Windowszal együtt történő indítás
+
+### 1.0.0
+- Képes diavetítés asztali háttérként: egyéni mappa, váltási időköz, véletlenszerű sorrend és mentett beállítások

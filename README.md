@@ -1,6 +1,8 @@
 # WallpaperThing
 *Wall & Paper*
 
+**English** | [Magyar](README.hu.md)
+
 ## Wallpaper Program
 This program sets pictures and videos as your desktop background and changes them at a given interval. It is built with cross-platform tools, but currently runs on **Windows only**.
 
@@ -144,59 +146,7 @@ The application runs quietly in the background to keep your desktop clean.
 The user interface is in Hungarian.
 
 ## Changelog
-### 2.4.0
-- Added DesktopHut as a third online wallpaper source, with original video downloads and source-specific filtering; disabled by default
-- Added persistent per-source enable/disable settings and direct links to provider terms and policies
-- Added shared per-provider request throttling, including CDN requests and redirects
-- Added session-wide provider blocking on HTTP 403 and Retry-After handling for HTTP 429, without automatic retries
-- Added a bounded 10-minute search cache and thumbnail memory cache
-- Optimized preview loading with visible-area prioritization, bounded concurrency and cancellation instead of waiting for the entire result list
-- Improved thumbnail request scheduling while retaining stricter mixed-request spacing and adaptive slowdown after HTTP 429
-- Removed the shared thumbnail batch timeout that could leave later results without previews; individual requests still time out
-- Added a persistent 24-hour thumbnail cache with size and entry limits, expiry and invalid-image cleanup
-- Expanded offline regression coverage for DesktopHut parsing, source preferences, request protections, caching and preview optimization
-- All 49 offline source/downloader regression checks passed on Windows
-
-### 2.3.0
-- Added a native online wallpaper browser with MoeWalls and MotionBGS integration
-- Added a reusable multi-source architecture for future website adapters
-- Parallel search, source filtering, thumbnails, pagination and duplicate-result filtering
-- Direct local downloads with quality selection, progress, cancellation and basic file validation
-- Automatic media library refresh and optional immediate wallpaper selection after downloading
-- Added local source metadata in sidecar JSON files alongside downloaded videos
-- Added AngleSharp for HTML parsing and offline source/downloader test fixtures
-- Added a NuGet-based LibVLC fallback for development when the embedded archive is missing
-
-### 2.2.0
-- Redesigned playback rules for foreground, maximized and fullscreen applications, other-application audio and display sleep
-- Added configurable playback actions: Keep playing, Mute, Pause and Stop, with the strictest applicable rule taking precedence
-- Added maximized-window detection, audio monitoring and display power-state monitoring
-- Added memory/resource release when stopping wallpaper playback; the original Windows background is shown while stopped
-- Resume videos from their previous playback position after stopping
-- Preserve the current wallpaper when applying settings without changing the media folder, and keep the slideshow order unless shuffle mode changes
-- Replaced the previous foreground/fullscreen checkboxes with configurable action selectors; existing users should review the new settings
-
-### 2.1.1
-- Fixed a crash when Windows Explorer restarts; the wallpaper now comes back
-- Fixed: an interrupted LibVLC extraction or an update could leave broken or old libraries in use
-- Errors are now written to `log.txt`
-
-### 2.1.0
-- Optional video audio
-- Rules for foreground and fullscreen programs
-- Fixed image shifting during transitions
-
-### 2.0.0
-- Video wallpapers, transitions and different wallpaper per monitor
-- Follows monitor changes
-- Single-file portable executable with bundled LibVLC
-- Windows 11 24H2 fix
-
-### 1.1.0
-- Multi-monitor support, pause from the tray and start with Windows
-
-### 1.0.0
-- Image slideshow as desktop background: custom folder, interval, shuffle, saved settings
+See [CHANGELOG.md](CHANGELOG.md) for the complete release history in English and Hungarian.
 
 ## Testing & Verification
 The v2.4.0 offline test suite passed **49 of 49 checks** in the developer's Windows environment:
