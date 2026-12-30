@@ -104,7 +104,7 @@ namespace WallpaperEngine.ViewModels
 
                 // Csak az elso ablak kap hangot, kulonben tobb monitoron visszhangozna
                 if (force || !_windows[i].SlideshowBlocked)
-                    _windows[i].ShowMedia(file, Settings.Transition, i == 0 && !Settings.Muted);
+                    _windows[i].ShowMedia(file, Settings.GetTransitionOptions(), i == 0 && !Settings.Muted);
             }
         }
 

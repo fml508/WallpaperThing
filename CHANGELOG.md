@@ -6,7 +6,16 @@
 
 ## English
 
+### 2.5.0
+- Added 15 transition effects for images and video-frame transitions: Zoom In, Zoom Out, Zoom Fade, Fade to Black, Push, Wipe, Diagonal Slide, Rotate, horizontal and vertical flip, Cube, Circle Reveal, Pixelate, Blur Fade and Glitch
+- Moved transition selection and factories to a central catalog and registry, with modular effect implementations
+- Added persistent transition duration (100–3000 ms, default 800 ms), transition direction and a selectable random-effect pool
+- Preserved existing transition names, playback policies, single native video player per monitor and the online source system
+- Added option-validation and random-selection regression checks; custom animations restore temporary visual state on completion or cancellation
+- Cube and flip are lightweight 2D projections; pixelation uses small temporary image proxies; video transitions still use briefly frozen frames
+
 ### 2.4.1
+- Fixed the unwanted LibVLC snapshot preview in the top-left corner during transitions
 - Extended the existing image transition effects to image-to-video, video-to-image and video-to-video switches using temporary video-frame snapshots
 - Reused one hardware-accelerated native video player per monitor; transitions use briefly still frames rather than mixing two continuously playing videos
 - Added cancellation, snapshot timeouts, frame cleanup and a direct-switch fallback when native video snapshots are unavailable
@@ -72,7 +81,16 @@
 
 ## Magyar
 
+### 2.5.0
+- 15 új kép- és videóképkocka-átmenet: nagyítás, kicsinyítés, nagyítás és áttűnés, feketébe áttűnés, kitolás, felfedés, átlós csúsztatás, forgatás, vízszintes és függőleges átfordulás, kockaforgatás, kör alakú felfedés, pixelesedés, elmosódás és áttűnés, valamint Glitch
+- Az effektválasztás és létrehozás központi katalógusba és regiszterbe került, moduláris effektimplementációkkal
+- Menthető átmeneti időtartam (100–3000 ms, alapérték 800 ms), irány és választható véletlenszerű effektlista
+- A meglévő effektnevek, lejátszási szabályok, a monitoronkénti egy natív videólejátszó és az online forrásrendszer megmaradtak
+- Új beállításvalidálási és véletlenszerű kiválasztási regressziós ellenőrzések; az egyedi animációk befejezéskor vagy megszakításkor visszaállítják az ideiglenes vizuális állapotot
+- A kocka és átfordulás könnyű 2D vetítési közelítés, a pixelesedés kis ideiglenes képeket használ; a videós átmenetek továbbra is röviden kimerevített képkockákkal működnek
+
 ### 2.4.1
+- A bal felső sarokban megjelenő nem kívánt LibVLC képkocka-előnézet javítása
 - A meglévő képátmeneti effektek kiterjesztése kép–videó, videó–kép és videó–videó váltásokra ideiglenes videóképkockákkal
 - Monitoronként továbbra is egy hardveresen gyorsított natív lejátszó használata; az effekt idejére röviden kimerevített képkockák jelennek meg, nem két folyamatosan mozgó videó keverése
 - Megszakítás, képkocka-időkorlát, ideiglenes fájlok takarítása és közvetlen váltás tartalék megoldásként, ha a natív videóképkocka nem érhető el

@@ -7,14 +7,14 @@
 
 A program képeket és videókat állít be asztali háttérként, és a megadott időközönként váltogatja őket. Többplatformos fejlesztőeszközökkel készült, de jelenleg **kizárólag Windowson** fut.
 
-**Jelenlegi kiadás:** v2.4.1 (Windows EXE-verzió: 2.4.1.0)
+**Jelenlegi fejlesztési verzió:** v2.5.0 (Windows EXE-verzió: 2.5.0.0)
 
-### Funkciók (v2.4.1)
+### Funkciók (v2.5.0)
 
 **Háttérképek**
 - **Képek:** `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp` (kis- és nagybetűtől függetlenül)
 - **Videók:** `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`, `.wmv`, `.m4v`, `.gif`; alapértelmezetten ismételve és némítva
-- **Képek és videók közötti átmenetek:** nincs, áttűnés, vízszintes vagy függőleges csúsztatás, 3D-forgatás, véletlenszerű effekt. A videós effektek rövid időre kimerevített videóképkockákat használnak; ha a képkocka nem érhető el, közvetlen váltás történik.
+- **Képek és videók közötti átmenetek:** nincs, 19 effekt (többek között áttűnés, csúsztatás, 3D-forgatás, nagyítás, felfedés, átfordulás, kocka, kör alakú felfedés, pixelesedés, elmosódás és Glitch), vagy véletlenszerű. Állítható időtartam (100–3000 ms), irány az irányfüggő effekteknél és a véletlenszerű effektlista. A videós effektek röviden kimerevített képkockákat használnak; ha a képkocka nem érhető el, közvetlen váltás történik. A kocka/átfordulás 2D vetítés.
 - **Egyéni mappa**, **váltási időköz** (1 másodperctől 24 óráig) és **véletlenszerű sorrend**
 
 **Monitorok**
@@ -178,7 +178,10 @@ Az offline regressziós tesztek futtatása a repository gyökérmappájából:
 ```powershell
 dotnet run --project WallpaperEngine\Tests\WallpaperSources.Tests.csproj
 dotnet run --project Tests\WallpaperTransitions.Tests\WallpaperTransitions.Tests.csproj
+dotnet run --project Tests\WallpaperTransitionOptions.Tests\WallpaperTransitionOptions.Tests.csproj
 ```
+
+A fejlesztő a v2.4.1-ben 58/58 offline ellenőrzés sikerét igazolta. Az új v2.5.0 beállítási projekt 16 ellenőrzést ad hozzá; futtasd mindhárom tesztcsomagot a friss kódon. Az effekteket és az erőforrás-használatot manuálisan ellenőrizd Windowson, különösen az elmosódást és a pixelesedést.
 
 A v2.4.1 képkocka-életciklus regressziós projektje kilenc offline ellenőrzést tartalmaz. Futtasd helyben; a videós átmenetekhez manuális Windows-lejátszási teszt is szükséges.
 

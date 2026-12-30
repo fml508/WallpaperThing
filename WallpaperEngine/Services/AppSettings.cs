@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using WallpaperEngine.Services.Transitions;
 
 namespace WallpaperEngine.Services
 {
@@ -15,6 +16,16 @@ namespace WallpaperEngine.Services
         public bool Shuffle { get; set; }
         public bool DifferentPerMonitor { get; set; }
         public string Transition { get; set; } = "Áttűnés";
+        public int TransitionDurationMs { get; set; } = 800;
+        public MotionDirection TransitionDirection { get; set; } = MotionDirection.Default;
+        // null = use all effects (legacy settings); an empty array = no effects.
+        public string[]? RandomTransitionEffects { get; set; }
+
+        public TransitionOptions GetTransitionOptions() => new(
+            TransitionCatalog.Find(Transition).Name,
+            TransitionCatalog.ClampDuration(TransitionDurationMs),
+            TransitionCatalog.NormalizeDirection(TransitionDirection),
+            TransitionCatalog.NormalizeRandomEffects(RandomTransitionEffects));
 
         public bool Muted { get; set; } = true;
         public PlaybackAction OnForeground { get; set; } = PlaybackAction.Mute;
@@ -36,6 +47,11 @@ namespace WallpaperEngine.Services
                 if (settings != null)
                 {
                     settings.IntervalSeconds = Math.Clamp(settings.IntervalSeconds, 1, 86400);
+                    settings.Transition = TransitionCatalog.Find(settings.Transition).Name;
+                    settings.TransitionDurationMs = TransitionCatalog.ClampDuration(settings.TransitionDurationMs);
+                    settings.TransitionDirection = TransitionCatalog.NormalizeDirection(settings.TransitionDirection);
+                    if (settings.RandomTransitionEffects != null)
+                        settings.RandomTransitionEffects = TransitionCatalog.NormalizeRandomEffects(settings.RandomTransitionEffects);
                     return settings;
                 }
             }

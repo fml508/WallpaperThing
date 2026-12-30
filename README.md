@@ -6,13 +6,13 @@
 ## Wallpaper Program
 This program sets pictures and videos as your desktop background and changes them at a given interval. It is built with cross-platform tools, but currently runs on **Windows only**.
 
-**Current release:** v2.4.1 (Windows executable version: 2.4.1.0)
+**Current development version:** v2.5.0 (Windows executable version: 2.5.0.0)
 
-### Features (v2.4.1)
+### Features (v2.5.0)
 **Wallpapers**
 - **Images:** `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp` (case-insensitive)
 - **Videos:** `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`, `.wmv`, `.m4v`, `.gif`, looped and muted by default
-- **Transitions** between images and videos: none, fade, slide, vertical slide, 3D rotate or random. Video-related effects use briefly still video-frame snapshots; when snapshots are unavailable, playback falls back to a direct switch.
+- **Transitions** between images and videos: none, 19 effects (including fade, slide, 3D rotate, zoom, wipe, flip, cube, circle reveal, pixelate, blur and glitch), or random. Configure duration (100–3000 ms), direction for directional effects, and the random-effect pool. Video effects use briefly still snapshots; unavailable snapshots fall back to a direct switch. Cube/flip are 2D projections.
 - **Custom folder**, **interval** (1 second to 24 hours) and **shuffle mode**
 
 **Monitors**
@@ -162,7 +162,10 @@ Run the offline regression tests from the repository root:
 ```powershell
 dotnet run --project WallpaperEngine\Tests\WallpaperSources.Tests.csproj
 dotnet run --project Tests\WallpaperTransitions.Tests\WallpaperTransitions.Tests.csproj
+dotnet run --project Tests\WallpaperTransitionOptions.Tests\WallpaperTransitionOptions.Tests.csproj
 ```
+
+The developer confirmed 58/58 prior offline checks on v2.4.1. The new v2.5.0 options project adds 16 checks; run all three suites on the updated code. Test visual effects and resource usage manually on Windows, especially blur and pixelation.
 
 The v2.4.1 snapshot lifecycle regression project contains nine offline checks. Run it locally; video transitions also require manual Windows playback testing.
 

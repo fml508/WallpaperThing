@@ -1,6 +1,6 @@
 # WallpaperThing – online háttérkép-források
 
-**Online forrásrendszer:** v2.4.0 (alkalmazásverzió: 2.4.1.0). A v2.4.1 a lejátszási átmeneteket javítja, az online rendszert nem módosítja.
+**Online forrásrendszer:** v2.4.0 (alkalmazásverzió: 2.5.0.0). A v2.4.1 a lejátszási átmeneteket javítja, az online rendszert nem módosítja.
 
 Az online háttérkép-böngésző a v2.3.0-ban jelent meg. A v2.4.0 három
 forrásadaptert, forrásonkénti beállításokat, közös hálózati védelmet és

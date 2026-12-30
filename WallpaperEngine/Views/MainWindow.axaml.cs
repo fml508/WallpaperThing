@@ -12,6 +12,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using LibVLCSharp.Shared;
 using WallpaperEngine.Services;
+using WallpaperEngine.Services.Transitions;
 using WallpaperEngine.ViewModels;
 using MediaPlayer = LibVLCSharp.Shared.MediaPlayer;
 
@@ -19,7 +20,6 @@ namespace WallpaperEngine.Views
 {
     public partial class MainWindow : Window
     {
-        private static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(800);
         private static readonly TimeSpan SnapshotTimeout = TimeSpan.FromMilliseconds(850);
         private static readonly TimeSpan VideoReadyTimeout = TimeSpan.FromSeconds(2);
 
@@ -91,13 +91,13 @@ namespace WallpaperEngine.Views
             }
         }
 
-        public void ShowMedia(string file, string transition, bool audio)
+        public void ShowMedia(string file, TransitionOptions transition, bool audio)
         {
             if (_closing || (file == _file && audio == _audio)) return;
             bool sameFile = file == _file;
             _file = file;
             _audio = audio;
-            if (!_released) Load(sameFile ? "Nincs" : transition);
+            if (!_released) Load(sameFile ? TransitionOptions.None : transition);
         }
 
         private bool Current(CancellationToken ct) =>
@@ -109,7 +109,7 @@ namespace WallpaperEngine.Views
             _load = null;
         }
 
-        private async void Load(string transition)
+        private async void Load(TransitionOptions transition)
         {
             if (_file is not { } file || _released || _closing) return;
             CancelLoad();
@@ -117,7 +117,7 @@ namespace WallpaperEngine.Views
             _load = operation;
             var ct = operation.Token;
             var audio = _audio;
-            var effect = CreateTransition(transition);
+            var effect = TransitionRegistry.Create(transition);
             Bitmap? unowned = null;
             try
             {
@@ -368,7 +368,7 @@ namespace WallpaperEngine.Views
             {
                 _released = false;
                 DesktopHost.SetVisible(_hwnd, true);
-                Load("Nincs");
+                Load(TransitionOptions.None);
                 return;
             }
 
@@ -569,22 +569,5 @@ namespace WallpaperEngine.Views
             });
         }
 
-        private static IPageTransition? CreateTransition(string name)
-        {
-            if (name == "Véletlenszerű")
-            {
-                string[] all = { "Áttűnés", "Csúsztatás", "Függőleges csúsztatás", "3D forgatás" };
-                name = all[Random.Shared.Next(all.Length)];
-            }
-
-            return name switch
-            {
-                "Áttűnés" => new CrossFade(Duration),
-                "Csúsztatás" => new PageSlide(Duration),
-                "Függőleges csúsztatás" => new PageSlide(Duration, PageSlide.SlideAxis.Vertical),
-                "3D forgatás" => new Rotate3DTransition(Duration),
-                _ => null
-            };
-        }
     }
 }
