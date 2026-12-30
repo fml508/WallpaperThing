@@ -7,14 +7,14 @@
 
 A program képeket és videókat állít be asztali háttérként, és a megadott időközönként váltogatja őket. Többplatformos fejlesztőeszközökkel készült, de jelenleg **kizárólag Windowson** fut.
 
-**Jelenlegi kiadás:** v2.4.0 (Windows EXE-verzió: 2.4.0.0)
+**Jelenlegi kiadás:** v2.4.1 (Windows EXE-verzió: 2.4.1.0)
 
-### Funkciók (v2.4.0)
+### Funkciók (v2.4.1)
 
 **Háttérképek**
 - **Képek:** `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp` (kis- és nagybetűtől függetlenül)
 - **Videók:** `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`, `.wmv`, `.m4v`, `.gif`; alapértelmezetten ismételve és némítva
-- **Képek közötti átmenetek:** nincs, áttűnés, vízszintes vagy függőleges csúsztatás, 3D-forgatás, véletlenszerű effekt
+- **Képek és videók közötti átmenetek:** nincs, áttűnés, vízszintes vagy függőleges csúsztatás, 3D-forgatás, véletlenszerű effekt. A videós effektek rövid időre kimerevített videóképkockákat használnak; ha a képkocka nem érhető el, közvetlen váltás történik.
 - **Egyéni mappa**, **váltási időköz** (1 másodperctől 24 óráig) és **véletlenszerű sorrend**
 
 **Monitorok**
@@ -68,7 +68,6 @@ Beállítható, hogyan viselkedjen a háttér az alábbi helyzetekben:
 - Nem szükséges központi szerver, tartalmak újrahosztolása, API-kulcs, Steam-fiók vagy Wallpaper Engine telepítése
 
 ### Tervezett funkciók (remélhetőleg)
-- Videós háttérképeket is érintő átmenetek (kép → videó, videó → kép, videó → videó)
 - URL-alapú háttérképek
 - További online háttérképforrások és fejlettebb böngészési szűrők
 - Közösségi workshop felhasználói feltöltésekhez (jelenleg nincs implementálva)
@@ -178,7 +177,10 @@ Az offline regressziós tesztek futtatása a repository gyökérmappájából:
 
 ```powershell
 dotnet run --project WallpaperEngine\Tests\WallpaperSources.Tests.csproj
+dotnet run --project Tests\WallpaperTransitions.Tests\WallpaperTransitions.Tests.csproj
 ```
+
+A v2.4.1 képkocka-életciklus regressziós projektje kilenc offline ellenőrzést tartalmaz. Futtasd helyben; a videós átmenetekhez manuális Windows-lejátszási teszt is szükséges.
 
 A tesztekhez nincs szükség élő háttérképoldalakra. A HTML-mintaadatokat, források elkülönítését, biztonságos letöltéskezelést, kéréskorlátokat, HTTP-válaszok kezelését, forráskapcsolókat, gyorsítótárazást, érvénytelen előnézeteket és megszakítást ellenőrzik. A tesztprojekt és forrásfájljai a repositoryba tartoznak; a generált `bin/` és `obj/` mappák nem.
 

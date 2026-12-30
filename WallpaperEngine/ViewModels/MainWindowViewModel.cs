@@ -36,7 +36,11 @@ namespace WallpaperEngine.ViewModels
 
         public MainWindowViewModel()
         {
-            _libVlc = new LibVLC("--no-video-title-show", "--no-osd");
+            _libVlc = new LibVLC(
+                "--no-video-title-show",
+                "--no-osd",
+                "--no-snapshot-preview"
+            );
 
             if (OperatingSystem.IsWindows())
                 DisplayState.Watch();
@@ -157,6 +161,8 @@ namespace WallpaperEngine.ViewModels
         {
             if (_rebuilding) return;
             if (!force && _windows.Count > 0 && _windows.All(w => w.SlideshowBlocked)) return;
+            // Avoid restarting a slow video preparation on every automatic tick.
+            if (!force && _windows.Any(w => !w.SlideshowBlocked && w.IsTransitioning)) return;
 
             if (_index >= _files.Length)
             {

@@ -6,13 +6,13 @@
 ## Wallpaper Program
 This program sets pictures and videos as your desktop background and changes them at a given interval. It is built with cross-platform tools, but currently runs on **Windows only**.
 
-**Current release:** v2.4.0 (Windows executable version: 2.4.0.0)
+**Current release:** v2.4.1 (Windows executable version: 2.4.1.0)
 
-### Features (v2.4.0)
+### Features (v2.4.1)
 **Wallpapers**
 - **Images:** `.jpg`, `.jpeg`, `.png`, `.bmp`, `.webp` (case-insensitive)
 - **Videos:** `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`, `.wmv`, `.m4v`, `.gif`, looped and muted by default
-- **Transitions** between images: none, fade, slide, vertical slide, 3D rotate or random
+- **Transitions** between images and videos: none, fade, slide, vertical slide, 3D rotate or random. Video-related effects use briefly still video-frame snapshots; when snapshots are unavailable, playback falls back to a direct switch.
 - **Custom folder**, **interval** (1 second to 24 hours) and **shuffle mode**
 
 **Monitors**
@@ -66,7 +66,6 @@ Configure how the wallpaper behaves in each of the following situations:
 - No central server, rehosting, API key, Steam account or Wallpaper Engine installation required
 
 ### Future Features (hopefully)
-- Transitions involving video wallpapers (image-to-video, video-to-image and video-to-video)
 - URL-based backgrounds
 - Additional online wallpaper sources and improved browsing filters
 - A community workshop for user uploads (not currently implemented)
@@ -162,7 +161,10 @@ Run the offline regression tests from the repository root:
 
 ```powershell
 dotnet run --project WallpaperEngine\Tests\WallpaperSources.Tests.csproj
+dotnet run --project Tests\WallpaperTransitions.Tests\WallpaperTransitions.Tests.csproj
 ```
+
+The v2.4.1 snapshot lifecycle regression project contains nine offline checks. Run it locally; video transitions also require manual Windows playback testing.
 
 These tests do not need live wallpaper websites. They cover HTML fixtures, source isolation, safe download handling, request limits, HTTP response handling, source toggles, caching, invalid previews and cancellation. The test project and its source files belong in the repository; generated `bin/` and `obj/` directories do not.
 

@@ -15,7 +15,7 @@
         <NumericUpDown Name="IntervalNumeric" Minimum="1" Maximum="86400" FormatString="0"/>
         <CheckBox Name="ShuffleCheckBox" Content="Véletlenszerű sorrend"/>
         <CheckBox Name="PerMonitorCheckBox" Content="Minden monitoron másik háttér"/>
-        <TextBlock Text="Átmenet (képeknél):" FontWeight="Bold"/>
+        <TextBlock Text="Átmenet (képek és videók):" FontWeight="Bold"/>
         <ComboBox Name="TransitionComboBox" HorizontalAlignment="Stretch"/>
         <CheckBox Name="MutedCheckBox" Content="Videó némítása"/>
         <TextBlock Text="Lejátszás" FontWeight="Bold"/>

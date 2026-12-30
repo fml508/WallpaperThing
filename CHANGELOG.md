@@ -6,6 +6,14 @@
 
 ## English
 
+### 2.4.1
+- Extended the existing image transition effects to image-to-video, video-to-image and video-to-video switches using temporary video-frame snapshots
+- Reused one hardware-accelerated native video player per monitor; transitions use briefly still frames rather than mixing two continuously playing videos
+- Added cancellation, snapshot timeouts, frame cleanup and a direct-switch fallback when native video snapshots are unavailable
+- Prevented automatic slideshow ticks from interrupting an in-progress media transition
+- Kept the playback actions, stop/resume behavior and resource release integrated with the transition lifecycle
+- Updated the transition settings label and added offline snapshot lifecycle regression checks
+
 ### 2.4.0
 - Added DesktopHut as a third online wallpaper source, with original video downloads and source-specific filtering; disabled by default
 - Added persistent per-source enable/disable settings and direct links to provider terms and policies
@@ -63,6 +71,14 @@
 ---
 
 ## Magyar
+
+### 2.4.1
+- A meglévő képátmeneti effektek kiterjesztése kép–videó, videó–kép és videó–videó váltásokra ideiglenes videóképkockákkal
+- Monitoronként továbbra is egy hardveresen gyorsított natív lejátszó használata; az effekt idejére röviden kimerevített képkockák jelennek meg, nem két folyamatosan mozgó videó keverése
+- Megszakítás, képkocka-időkorlát, ideiglenes fájlok takarítása és közvetlen váltás tartalék megoldásként, ha a natív videóképkocka nem érhető el
+- Az automatikus diavetítési időzítő nem szakítja meg a folyamatban lévő médiaváltást
+- A meglévő lejátszási műveletek, leállítás/folytatás és erőforrás-felszabadítás integrálása az átmenetek életciklusába
+- Az átmenet beállítási feliratának és az offline képkocka-életciklus teszteknek a frissítése
 
 ### 2.4.0
 - A DesktopHut hozzáadása harmadik online háttérképforrásként, eredeti videók letöltésével és forrásspecifikus szűréssel; alapértelmezetten kikapcsolva
