@@ -27,6 +27,8 @@ namespace WallpaperEngine
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 _wallpapers = new MainWindowViewModel();
                 Avalonia.Threading.Dispatcher.UIThread.Post(_wallpapers.Start);
+                if (_wallpapers.Settings.FirstRun)
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => Settings_Clicked(null, System.EventArgs.Empty));
             }
 
             base.OnFrameworkInitializationCompleted();

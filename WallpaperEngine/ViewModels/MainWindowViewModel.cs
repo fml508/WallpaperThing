@@ -1,3 +1,4 @@
+using WallpaperEngine.Services.Performance;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -45,6 +46,8 @@ namespace WallpaperEngine.ViewModels
         private int _libraryDirty = 1;
         private long _lastScan, _lastTrim;
         private bool _allStopped;
+        private PlaybackAction[] _actions = Array.Empty<PlaybackAction>();
+        private long _idleCheck, _nextCollection;
         public static bool IsSupportedMedia(string file) =>
             HasExtension(file, ImageExtensions) || IsVideo(file);
 
@@ -56,12 +59,28 @@ namespace WallpaperEngine.ViewModels
             return false;
         }
 
-        public AppSettings Settings { get; } = AppSettings.Load();
+        public AppSettings Settings { get; private set; } = AppSettings.Load();
 
         public bool IsPaused { get; private set; }
 
+        public Machine SystemInfo { get; private set; }
+        private bool _initialBudget;
+
+        public Machine ScanMachine()
+        {
+            var displays = _probe.Screens.All;
+            return Machine.Read(displays.Select(x => x.Bounds.Height).DefaultIfEmpty(0).Max(), displays.Count);
+        }
+
         public MainWindowViewModel()
         {
+            SystemInfo = ScanMachine();
+            if (Settings.Profile == PerformanceProfile.Automatic)
+            {
+                SystemInfo.Apply(Settings, Settings.Profile);
+                _initialBudget = Settings.MediaCacheEnabled;
+                Settings.MediaCacheLimitMiB = 0;
+            }
             _libVlc = new LibVLC(
                 "--no-video-title-show",
                 "--no-osd",
@@ -91,9 +110,18 @@ namespace WallpaperEngine.ViewModels
             HasExtension(file, VideoExtensions);
 
         // Inditaskor, mentes utan es ablak-ujraepiteskor is ez fut: a sor csak uj mappanal indul elolrol
+        public void ApplySavedSettings(Machine machine, AppSettings saved)
+        {
+            Settings = saved;
+            SystemInfo = machine;
+            _initialBudget = saved.Profile == PerformanceProfile.Automatic && saved.MediaCacheEnabled && saved.MediaCacheLimitMiB == 0;
+            Start();
+        }
+
         public void Start()
         {
             if (_shuttingDown || _rebuilding) return;
+            long priorLimit = MediaCache.Stats.LimitBytes;
             MediaCache.Configure(Settings.MediaCacheEnabled, Settings.MediaCacheLimitMiB);
             if (Settings.VideoSnapshotMode != SnapshotMode.Memory) MemoryFrameProvider.Trim(true);
             bool changed = _folder != Settings.FolderPath;
@@ -112,7 +140,7 @@ namespace WallpaperEngine.ViewModels
             _stateTimer.Start();
             ApplyState();
 
-            if (_files.Length == 0 || _shuffled != Settings.Shuffle || _scanning)
+            if (priorLimit != MediaCache.Stats.LimitBytes || _files.Length == 0 || _shuffled != Settings.Shuffle || _scanning)
                 _ = ReloadAsync(restart: _files.Length == 0);
             else Show(_shown, force: true);
         }
@@ -134,6 +162,8 @@ namespace WallpaperEngine.ViewModels
                 if (force || !_windows[i].SlideshowBlocked)
                     _windows[i].ShowMedia(file, options, i == 0 && !Settings.Muted);
             }
+            if (!_allStopped && !IsPaused && _windows.Any(w => !w.SlideshowBlocked))
+                MediaCache.Preload(_files, start + Step >= _files.Length ? 0 : start + Step, Step);
         }
 
         // A teljes kepernyos es eloterben levo programok szabalyai, monitoronkent
@@ -152,7 +182,8 @@ namespace WallpaperEngine.ViewModels
                 return;
             }
 
-            bool screenStopped = DisplayState.IsOff && Settings.OnDisplayOff == PlaybackAction.Stop;
+            bool displayOff = DisplayState.IsOff;
+            bool screenStopped = displayOff && Settings.OnDisplayOff == PlaybackAction.StopAndClear;
             bool foreground = !screenStopped && Settings.OnForeground != PlaybackAction.Run &&
                 ForegroundMonitor.IsProgramInForeground();
             if (!screenStopped && (Settings.OnMaximized != PlaybackAction.Run ||
@@ -171,6 +202,7 @@ namespace WallpaperEngine.ViewModels
                 !(Settings.OnAudio == PlaybackAction.Mute && Settings.Muted) && AudioMonitor.IsOtherPlaying();
 
             bool allStopped = _windows.Count > 0;
+            bool hard = false;
             for (int i = 0; i < _windows.Count; i++)
             {
                 var action = IsPaused ? PlaybackAction.Pause : PlaybackAction.Run;
@@ -183,15 +215,37 @@ namespace WallpaperEngine.ViewModels
                 Require(Settings.FullscreenAllMonitors ? anyMaximized : _scans[i].Maximized, Settings.OnMaximized);
                 Require(Settings.FullscreenAllMonitors ? anyFullscreen : _scans[i].Fullscreen, Settings.OnFullscreen);
                 Require(sound, Settings.OnAudio);
-                Require(DisplayState.IsOff, Settings.OnDisplayOff);
+                Require(displayOff, Settings.OnDisplayOff);
 
-                _windows[i].Apply(action);
-                allStopped &= action == PlaybackAction.Stop;
+                _actions[i] = action;
+                allStopped &= action >= PlaybackAction.Stop;
+                hard |= action == PlaybackAction.StopAndClear;
             }
+
+            // Resolve the shared cache before any window starts its next load.
+            long now = Environment.TickCount64;
+            MediaCache.UpdatePlayback(allStopped, hard, Settings.Retention, now);
+            for (int i = 0; i < _windows.Count; i++)
+                _windows[i].Apply(_actions[i]);
             if (allStopped && !_allStopped)
             {
-                MediaCache.Clear();
                 MemoryFrameProvider.Trim(true);
+                _idleCheck = Environment.TickCount64 + 10000;
+            }
+            if (allStopped && _idleCheck != 0 && Environment.TickCount64 >= _idleCheck &&
+                (MediaCache.PlaybackStatus is { Cleared: true } or { UnderPressure: true } || MediaCache.Stats.LimitBytes == 0) &&
+                MemoryFrameProvider.ActiveDecoders == 0 && MainWindow.ActiveDecodes == 0 && !MediaCache.Warming &&
+                MediaCache.Stats is { ActiveLeases: 0, ReservedBytes: 0 })
+            {
+                _idleCheck = 0;
+                // After a prolonged stop there may be no further allocations to
+                // trigger a full collection. Request one only for a large heap.
+                if (Environment.TickCount64 >= _nextCollection &&
+                    GC.GetGCMemoryInfo().TotalCommittedBytes >= 128 * CacheSizeAdvisor.MiB)
+                {
+                    _nextCollection = Environment.TickCount64 + 300000;
+                    GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: false, compacting: false);
+                }
             }
             _allStopped = allStopped;
             if (Environment.TickCount64 - _lastTrim >= 10000)
@@ -269,6 +323,7 @@ namespace WallpaperEngine.ViewModels
             }
             _screens = _windows.Select(w => w.ScreenBounds).ToArray();
             _scans = new (bool, bool)[_screens.Length];
+            _actions = new PlaybackAction[_screens.Length];
         }
 
         private async Task CloseWindowsAsync()
@@ -368,16 +423,35 @@ namespace WallpaperEngine.ViewModels
             try
             {
                 string[] files;
+                long budget = MediaCache.Stats.LimitBytes;
+                bool sizeOnStart = _initialBudget && Settings.Profile == PerformanceProfile.Automatic
+                    && Settings.MediaCacheEnabled && Settings.MediaCacheAuto;
+                HashSet<string>? plan = null;
                 try
                 {
                     files = await Task.Run(() =>
                     {
                         var list = new List<string>();
-                        foreach (var path in Directory.EnumerateFiles(folder))
+                        var media = sizeOnStart || budget > 0 ? new List<FileInfo>() : null;
+                        foreach (var file in new DirectoryInfo(folder).EnumerateFiles())
                         {
                             ct.ThrowIfCancellationRequested();
-                            if (IsSupportedMedia(path)) list.Add(path);
+                            if (!IsSupportedMedia(file.FullName)) continue;
+                            list.Add(file.FullName);
+                            media?.Add(file);
                         }
+                        if (sizeOnStart && media != null)
+                        {
+                            long bytes = 0;
+                            foreach (var item in media)
+                            {
+                                ct.ThrowIfCancellationRequested();
+                                try { bytes += item.Length; }
+                                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                            }
+                            budget = CacheSizeAdvisor.Recommend(bytes, CacheSizeAdvisor.AvailableBytes()) * CacheSizeAdvisor.MiB;
+                        }
+                        if (media != null) plan = MediaRamCache.Plan(media, budget, ct);
                         ct.ThrowIfCancellationRequested();
                         if (!shuffle) list.Sort(StringComparer.CurrentCulture);
                         var result = list.ToArray();
@@ -393,6 +467,13 @@ namespace WallpaperEngine.ViewModels
                 }
                 if (ct.IsCancellationRequested || _shuttingDown || _rebuilding ||
                     request != _scanId || Settings.FolderPath != folder) return;
+                if (sizeOnStart && _initialBudget)
+                {
+                    Settings.MediaCacheLimitMiB = (int)(budget / CacheSizeAdvisor.MiB);
+                    MediaCache.Configure(true, Settings.MediaCacheLimitMiB);
+                    _initialBudget = files.Length == 0;
+                }
+                MediaCache.SetPlan(plan);
                 _files = files;
                 _lastScan = Environment.TickCount64;
                 _shuffled = shuffle;

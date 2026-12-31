@@ -7,9 +7,27 @@
 
 A program képeket és videókat állít be asztali háttérként, és a megadott időközönként váltogatja őket. Többplatformos fejlesztőeszközökkel készült, de jelenleg **kizárólag Windowson** fut.
 
-**Jelenlegi fejlesztési verzió:** v2.6.2 (Windows EXE-verzió: 2.6.2.0)
+**Jelenlegi fejlesztési verzió:** v2.7.0 (Windows EXE-verzió: 2.7.0.0)
 
-### Funkciók (v2.6.2)
+### Első lépések
+
+Új telepítésnél válaszd ki a háttérképek mappáját, majd mentsd a beállításokat. Az **Automatikus** mód induláskor az összes és szabad memória, a processzorszálak, a kijelzők száma és magassága, valamint a Windows energiaellátási adatai alapján választ profilt. A helyi becslés nem küld adatot, és nem futtat grafikus sebességtesztet. A mappafelmérés a kiválasztott mappa fájlneveit és méreteit nézi. Az **Új felmérés** frissíti a javaslatot.
+
+| Profil | Gyorsítótár | Videós átmenet |
+|---|---|---|
+| Energiatakarékos | Ki | Azonnali váltás |
+| Kiegyensúlyozott | Automatikus méret | Legfeljebb 1080p |
+| Teljesítmény | Automatikus méret | Legfeljebb 720p |
+| Maximális képminőség | Automatikus méret | Legfeljebb 2160p, automatikusan kiválasztva QHD kijelzőn legfeljebb 1440p |
+| Egyéni | Kézi vagy automatikus méret | Szabadon választható, ideiglenes PNG mód is |
+
+Frissítéskor a korábbi beállítások az **Egyéni** profilban maradnak meg. Ha a programra bíznád a választást, válts **Automatikus** módra. A rögzített profil újraindítás után is megmarad. Egy memória- vagy képkockabeállítás kézi módosítása **Egyéni** profilra vált. A Mentés alkalmazza a változásokat, a Mégse megtartja a korábbi értékeket. A felbontás csak az áttűnést érinti. A profil megőrzi a mappát, a váltás gyakoriságát, az effekteket, a hangot és az alkalmazásszabályokat.
+
+A beállításokhoz kattints jobb gombbal a tálcaikonra. Az előtérszabály kihagyja a felismert értesítési paneleket és menüiket. A teljes képernyőre, a nagy méretű ablakokra, a hangra és a kijelzőre vonatkozó szabályok továbbra is működnek. A teljesítményablakban először összefoglalót látsz. Az összes számlálót a **Részletes diagnosztika** alatt találod.
+
+### Funkciók (v2.7.0)
+- Ha a gyűjtemény nem fér el, a cache a kisebb fájlokat részesíti előnyben. A többit a program közvetlenül nyitja meg. A következő háttér előtöltése a háttérben fut. Az előtöltés külön számlálót kapott, a találati arány csak a cache-ben keresett elemekre vonatkozik. A 8 MiB-nál nagyobb fájl lejátszásához nem kell megvárni a teljes cache-betöltést.
+- Az ajánlás 10% ráhagyással, 64 MiB-os lépésekben számol, legalább 128 MiB és legfeljebb 8 GiB közötti kerettel, a szabad memória negyedéig. 1 GiB-nál kevesebb szabad RAM esetén az ajánlás nulla. A mentett keret újraszámításához mentsd újra az automatikus beállítást.
 - A natív RAM-cache ürítésekor a használaton kívüli blokkok azonnal felszabadulnak. A nyitott fájlok adatai az utolsó olvasó bezárásáig megmaradnak. A beállított korlát a tárolt médiaadatokra vonatkozik. A diagnosztika külön jelzi a teljes és privát munkakészletet, a privát lekötést és a .NET-halom töredezettségét. Az utolsó GC adatai eltérhetnek az aktuális becsléstől.
 - **Háttértár-optimalizálás:** opcionális, közös, méretkorlátos RAM-cache a tömörített médiafájlokhoz, mappaméret és elérhető RAM szerinti ajánlás, kísérleti memóriaalapú videóképkocka-kérés közvetlen váltás tartalék megoldással, választható PNG-kompatibilitási mód, képkockafelbontás és élő logikai I/O/cache diagnosztika.
 
@@ -30,14 +48,18 @@ Beállítható, hogyan viselkedjen a háttér az alábbi helyzetekben:
 
 | Helyzet | Alapértelmezett művelet |
 | --- | --- |
-| Másik alkalmazás előtérben | Némítás |
+| Másik alkalmazás előtérben | Leállítás |
 | Másik alkalmazás teljes méretben | Leállítás |
-| Másik alkalmazás teljes képernyőn | Leállítás |
+| Másik alkalmazás teljes képernyőn | Leállítás és azonnali ürítés |
 | Másik alkalmazás hangot játszik le | Némítás |
-| Kijelző alvó állapotban | Leállítás |
+| Kijelző alvó állapotban | Leállítás és azonnali ürítés |
 
-- Elérhető műveletek: **Fut tovább**, **Némítás**, **Szünet** és **Leállítás**. Hangérzékelésnél Fut tovább/Némítás, kijelzőalvásnál Fut tovább/Szünet/Leállítás választható.
-- Több egyidejű feltételnél a legszigorúbb művelet élvez elsőbbséget: **Leállítás > Szünet > Némítás > Fut tovább**.
+- Az egyidejű szabályok sorrendje a legerősebbtől kezdve **Leállítás és azonnali ürítés**, **Leállítás**, **Szünet**, **Némítás**, **Fut tovább**. Hangra csak a futás és némítás választható. Alvó kijelzőnél a némítás nem választható.
+- A **Gyorsítótár leállításkor** a Játék, más alkalmazások és alvó mód csoportban található. Az automatikus beállítás öt percig őrzi a betöltött fájlokat. A visszatérés megszakítja a visszaszámlálást. Választhatsz azonnali, 1, 5, 15 vagy 30 perces ürítést, illetve időkorlát nélküli megtartást is.
+- Az azonnali ürítést kérő szabály felülírja a várakozást, amint minden kijelzőn leállt a háttér. Ekkor az előtöltés is megáll. A gyorsítótár ürítése nem töröl fájlokat a lemezről.
+- A program 10 másodpercenként ellenőrzi a szabad RAM-ot. 1 GiB alatt a legrégebben használt, szabad elemekből a tár aktív tartalmának nagyjából negyedét engedi el, ha lehet. 512 MiB alatt az egész tárat üríti, a foglalt adatokat az utolsó olvasó zárásakor engedi el. Az új feltöltéshez ilyenkor legalább 1280 MiB szabad RAM kell. Ez minden megőrzési módra érvényes.
+- A régi beállításokból a teljes képernyős és alvó kijelzős leállítás azonnali ürítést kap. Az előtér és a teljes méret korábbi leállítása az automatikus várakozást használja. A többi érvényes választás megmarad. A profilváltás nem írja felül ezeket a szabályokat.
+- A program az állóképek közepét a kijelzőhöz igazítja. A kis képet az ablak nagyítja fel. Egy dekódolt képfelület biztonsági felső határa 96 millió képpont. Ha a dekóder nem tud ez alá kicsinyíteni, a program kihagyja az adott képet.
 - A **Leállítás** felszabadítja a videódekódert vagy a kép erőforrásait, és elrejti a háttérképablakot, így az eredeti Windows-háttér látható. Újrainduláskor a videó a korábbi pozíciójáról folytatódik.
 - A beállítások alkalmazásakor a jelenlegi háttérkép megmarad, ha a médiamappa nem változik. A lejátszási sorrend is megmarad, kivéve, ha megváltozik a véletlenszerű sorrend beállítása.
 - A teljes méretű és teljes képernyős ablakokra vonatkozó szabályok az érintett monitorra vagy az összes monitorra is érvényesek lehetnek.
@@ -166,7 +188,7 @@ A teljes verziótörténet angol és magyar nyelven a [CHANGELOG.md](CHANGELOG.m
 
 ## Tesztelés és ellenőrzés
 
-A v2.6.2 öt tesztprojektje 262 ellenőrzést tartalmaz. Ezek közül 53 az online forrásokat teszteli helyi adatokkal, 9 a PNG-képkockák kezelését, 16 az átmeneti beállításokat, 32 a gyorsítótárat és 152 az effektek befejezését és megszakítását. A repó gyökeréből futtasd őket.
+A v2.7.0 öt tesztprojektje 334 ellenőrzést tartalmaz. Ezek közül 53 az online forrásokat teszteli helyi adatokkal, 9 a PNG-képkockák kezelését, 50 az átmeneti beállításokat, a profilokat és a tálcaszabályokat, 63 a gyorsítótárat és 159 az effekteket és az állóképek betöltését. A repó gyökeréből futtasd őket.
 
 ```powershell
 dotnet run --project WallpaperEngine\Tests\WallpaperSources.Tests.csproj
@@ -175,6 +197,8 @@ dotnet run --project Tests\WallpaperTransitionOptions.Tests\WallpaperTransitionO
 dotnet run --project Tests\WallpaperStorage.Tests\WallpaperStorage.Tests.csproj
 dotnet run --project Tests\WallpaperEffects.Tests -c Release
 ```
+
+Az állóképes terhelési próbához futtasd a `dotnet run --project Tests/WallpaperStillStress.Tests -c Release -- 1440` parancsot. Öt ideiglenes képet használ, a váltásokat felgyorsítja, ellenőrzi a leállítást és a folytatást, majd eltávolítja a tesztképeket. Alapból minden tizedik váltás használ áttűnést. Minden váltáshoz add meg a szám után a `--fade` kapcsolót.
 
 A külön memóriateszthez válassz legalább két másodperces, helyi H.264-videót. A teszt a LibVLC segédlejátszót és a képkockák felszabadítását vizsgálja. A teljes Windows-alkalmazásban külön ellenőrizd a privát memória és a .NET-memória alakulását a gyorsítótár feltöltése után.
 

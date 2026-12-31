@@ -15,18 +15,12 @@ public static class CacheSizeAdvisor
     public static int ClampLimit(int value) => Math.Clamp(value, 128, 8192);
     public static int Recommend(long mediaBytes, long availableBytes)
     {
-        if (mediaBytes <= 0 || availableBytes < 512 * MiB) return 0;
+        if (mediaBytes <= 0 || availableBytes < 1024 * MiB) return 0;
         // Never recommend more than 25% of currently available RAM and cap at 8 GiB.
         long budget = Math.Min(8192, availableBytes / (4 * MiB));
-        var tiers = new[] { 128, 256, 512, 1024, 2048, 4096, 8192 };
-        int max = tiers.LastOrDefault(x => x <= budget);
-        if (max == 0) return 0;
+        // Round up with headroom, without jumping from 512 to 1024 MiB.
         double target = mediaBytes / (double)MiB * 1.10;
-        // Preserve the usual tier when possible. Between tiers, avoid evicting
-        // a few files on every loop when the complete folder fits the budget.
-        if (mediaBytes > max * MiB && mediaBytes <= budget * MiB)
-            return (int)Math.Min(budget, Math.Ceiling(target / 64) * 64);
-        return tiers.FirstOrDefault(x => x >= target && x <= max, max);
+        return (int)Math.Clamp(Math.Ceiling(target / 64) * 64, 128, budget);
     }
     public static CacheAdvice Scan(string folder, Func<string, bool> isMedia, CancellationToken token = default)
     {
@@ -43,15 +37,16 @@ public static class CacheSizeAdvisor
         long available = AvailableBytes();
         return new(count, bytes, Recommend(bytes, available), available);
     }
-    public static long AvailableBytes()
+    public static long AvailableBytes() => PhysicalMemory().Free;
+    public static (long Total, long Free) PhysicalMemory()
     {
         if (OperatingSystem.IsWindows())
         {
             var state = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
-            if (GlobalMemoryStatusEx(ref state)) return (long)Math.Min(state.AvailablePhysical, (ulong)long.MaxValue);
+            if (GlobalMemoryStatusEx(ref state)) return ((long)state.TotalPhysical, (long)state.AvailablePhysical);
         }
         var gc = GC.GetGCMemoryInfo();
-        return Math.Max(0, gc.TotalAvailableMemoryBytes - gc.MemoryLoadBytes);
+        return (0, Math.Max(0, gc.TotalAvailableMemoryBytes - gc.MemoryLoadBytes));
     }
     [StructLayout(LayoutKind.Sequential)]
     private struct MemoryStatus

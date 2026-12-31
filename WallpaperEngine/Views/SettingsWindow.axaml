@@ -1,23 +1,87 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="WallpaperEngine.Views.SettingsWindow"
-        Title="Beállítások"
-        Width="440" SizeToContent="Height" MaxHeight="700" CanResize="False"
+        Title="WallpaperThing – Beállítások" Width="560" Height="700" MinWidth="380" MinHeight="360"
         WindowStartupLocation="CenterScreen">
-    <ScrollViewer>
-    <StackPanel Margin="20" Spacing="10">
-        <TextBlock Text="Média mappa:" FontWeight="Bold"/>
+    <Window.Styles>
+        <Style Selector="TextBlock.note">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Opacity" Value="0.8"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="17"/>
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="*,Auto">
+    <ScrollViewer Name="SettingsScroll">
+    <StackPanel Margin="22,18,22,18" Spacing="10">
+        <TextBlock Name="Welcome" Text="Háttér beállítása" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Classes="note" Text="Válaszd ki a képeket és videókat tartalmazó mappát. Az Automatikus mód minden indításkor a gépedhez választ profilt."/>
+        <TextBlock Text="Háttérképek mappája" FontWeight="Bold"/>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBox Name="PathTextBox"/>
+            <TextBox Name="PathTextBox" Watermark="Válassz egy mappát" AutomationProperties.Name="Háttérképek mappája"/>
             <Button Grid.Column="1" Content="Tallózás..." Click="BrowseButton_Click"/>
         </Grid>
-        <TextBlock Text="Váltási idő (másodperc):" FontWeight="Bold"/>
+        <TextBlock Name="FolderStatus" Classes="note" Text="Mappa ellenőrzése…"/>
+        <Border Background="#107E77CD" CornerRadius="10" Padding="15">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="section" Text="Teljesítményprofil"/>
+                <ComboBox Name="ProfileBox" AutomationProperties.Name="Teljesítményprofil" HorizontalAlignment="Stretch"/>
+                <TextBlock Name="ProfileInfo" TextWrapping="Wrap"/>
+                <Separator/>
+                <TextBlock Name="Recommended" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Classes="note" Name="Reason"/>
+                <WrapPanel>
+                    <Button Name="UseAuto" Content="Automatikus módra váltás" Click="UseAuto_Click" Margin="0,3,8,3"/>
+                    <Button Content="Új felmérés" Click="Rescan_Click" Margin="0,3,0,3"/>
+                </WrapPanel>
+                <Expander Header="Mit vizsgált a program?" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="note" Name="MachineInfo"/>
+                        <TextBlock Classes="note" Text="A felmérés a gépeden fut, nem küld adatot. A javaslat becslés. Az új felmérés csak automatikus módban változtatja meg az előnézetet."/>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </Border>
+        <Expander Name="Advanced" Header="Memória és videó • kézi beállítások" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="note" Text="Ha módosítasz egy értéket, a profil Egyénire vált. A többi értéket megtartjuk."/>
+                <CheckBox Name="CacheEnabledBox" Content="Hátterek tárolása a memóriában"/>
+                <TextBlock Classes="note" Text="Gyakori váltáskor kevesebb fájlt kell újra beolvasni. Ha kevés a szabad memória vagy csak egy hátteret használsz, kikapcsolhatod."/>
+                <CheckBox Name="CacheAutoBox" Content="Automatikus méretezés"/>
+                <TextBlock Name="CacheAdviceText" Classes="note"/>
+                <Button Content="Mappa újbóli felmérése" Click="CacheAdvice_Click"/>
+                <StackPanel Name="ManualLimit" Spacing="4">
+                    <TextBlock Text="Gyorsítótár mérete (MiB)" FontWeight="SemiBold"/>
+                    <NumericUpDown Name="CacheLimitNumeric" Minimum="128" Maximum="8192" Increment="64" FormatString="0" AutomationProperties.Name="Gyorsítótár mérete MiB-ban"/>
+                    <TextBlock Classes="note" Text="1024 MiB = 1 GiB. A korlát csak a tárolt fájlokra vonatkozik. A lejátszás további memóriát használ."/>
+                </StackPanel>
+                <TextBlock Name="Coverage" Classes="note"/>
+                <Separator/>
+                <TextBlock Text="Videók közötti váltás" FontWeight="SemiBold"/>
+                <ComboBox Name="SnapshotModeBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Videós átmenetek"/>
+                <TextBlock Classes="note" Name="SnapshotHelp"/>
+                <StackPanel Name="ResolutionPanel" Spacing="5">
+                    <TextBlock Text="Áttűnés maximális felbontása" TextWrapping="Wrap"/>
+                    <ComboBox Name="SnapshotResolutionBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Áttűnés felbontása"/>
+                    <TextBlock Classes="note" Text="720p kevesebb memóriát kér, 1080p általában elég. 1440p vagy 2160p nagy kijelzőn lehet élesebb. A videó lejátszási felbontása nem változik."/>
+                </StackPanel>
+            </StackPanel>
+        </Expander>
+        <TextBlock Classes="section" Text="Lejátszás"/>
+        <TextBlock Text="Hány másodpercenként váltson hátteret?" TextWrapping="Wrap"/>
         <NumericUpDown Name="IntervalNumeric" Minimum="1" Maximum="86400" FormatString="0"/>
         <CheckBox Name="ShuffleCheckBox" Content="Véletlenszerű sorrend"/>
         <CheckBox Name="PerMonitorCheckBox" Content="Minden monitoron másik háttér"/>
-        <TextBlock Text="Átmenet (képek és videók):" FontWeight="Bold"/>
+        <CheckBox Name="MutedCheckBox" Content="Videó némítása"/>
+        <CheckBox Name="AutoStartCheckBox" Content="Indítás a Windowszal"/>
+        <Expander Header="Átmenetek és effektek" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="8">
+        <TextBlock Text="Váltási effekt" FontWeight="Bold"/>
         <ComboBox Name="TransitionComboBox" HorizontalAlignment="Stretch"/>
-        <TextBlock Text="Átmenet időtartama (ms):"/>
+        <TextBlock Text="Átmenet hossza (1000 ms = 1 másodperc)"/>
         <NumericUpDown Name="TransitionDurationNumeric" Minimum="100" Maximum="3000" Increment="100" FormatString="0"/>
         <TextBlock Text="Átmenet iránya:"/>
         <ComboBox Name="TransitionDirectionBox" HorizontalAlignment="Stretch"/>
@@ -31,42 +95,43 @@
                 <StackPanel Name="RandomEffectsPanel" Spacing="3"/>
             </StackPanel>
         </Expander>
-        <Expander Header="Memória és háttértár" HorizontalAlignment="Stretch">
-            <StackPanel Spacing="8">
-                <CheckBox Name="CacheEnabledBox" Content="Média RAM-cache engedélyezése"/>
-                <CheckBox Name="CacheAutoBox" Content="Ajánlott cache-méret használata"/>
-                <TextBlock Name="CacheAdviceText" TextWrapping="Wrap"/>
-                <Button Content="Médiamappa felmérése" Click="CacheAdvice_Click"/>
-                <TextBlock Text="Egyéni cache-korlát (MiB):"/>
-                <NumericUpDown Name="CacheLimitNumeric" Minimum="128" Maximum="8192" Increment="128" FormatString="0"/>
-                <TextBlock Text="Videós átmeneti képkockák:"/>
-                <ComboBox Name="SnapshotModeBox" HorizontalAlignment="Stretch"/>
-                <TextBlock Text="Átmeneti képkocka maximális felbontása:"/>
-                <ComboBox Name="SnapshotResolutionBox" HorizontalAlignment="Stretch"/>
-            </StackPanel>
+        </StackPanel>
         </Expander>
-        <CheckBox Name="MutedCheckBox" Content="Videó némítása"/>
-        <TextBlock Text="Lejátszás" FontWeight="Bold"/>
-        <TextBlock Text="Másik alkalmazás előtérben:"/>
+        <Expander Header="Játék, más alkalmazások és alvó mód" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="8">
+        <TextBlock Classes="note" Text="A szünet megőrzi a lejátszót. A leállítás elengedi a képet és a videót. Az azonnali ürítést játékhoz vagy alváshoz válaszd, ha több szabad memória kell."/>
+        <Border Background="#107E77CD" Padding="12" CornerRadius="8">
+            <StackPanel Spacing="6">
+                <TextBlock Text="Gyorsítótár leállításkor" FontWeight="SemiBold"/>
+                <ComboBox Name="RetentionBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Gyorsítótár leállításkor"/>
+                <TextBlock Name="RetentionHint" Classes="note"/>
+                <TextBlock Classes="note" Text="Az ürítés csak akkor indul, ha minden háttér leállt. Kevés szabad memória esetén a program korábban is elengedhet fájlokat. A lemezen minden fájl megmarad."/>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="Másik alkalmazás előtérben" FontWeight="SemiBold"/>
+        <TextBlock Classes="note" Text="A tálca és a rejtett ikonok menüje kivétel. A teljes képernyős és a nagy méretű ablakokra külön szabály vonatkozik."/>
         <ComboBox Name="ForegroundBox" HorizontalAlignment="Stretch">
             <ComboBoxItem Content="Fut tovább"/>
             <ComboBoxItem Content="Némítás"/>
             <ComboBoxItem Content="Szünet"/>
-            <ComboBoxItem Content="Leállítás (memória felszabadítása)"/>
+            <ComboBoxItem Content="Leállítás"/>
+            <ComboBoxItem Content="Leállítás és azonnali ürítés"/>
         </ComboBox>
         <TextBlock Text="Másik alkalmazás teljes méretben:"/>
         <ComboBox Name="MaximizedBox" HorizontalAlignment="Stretch">
             <ComboBoxItem Content="Fut tovább"/>
             <ComboBoxItem Content="Némítás"/>
             <ComboBoxItem Content="Szünet"/>
-            <ComboBoxItem Content="Leállítás (memória felszabadítása)"/>
+            <ComboBoxItem Content="Leállítás"/>
+            <ComboBoxItem Content="Leállítás és azonnali ürítés"/>
         </ComboBox>
         <TextBlock Text="Másik alkalmazás teljes képernyőn:"/>
         <ComboBox Name="FullscreenBox" HorizontalAlignment="Stretch">
             <ComboBoxItem Content="Fut tovább"/>
             <ComboBoxItem Content="Némítás"/>
             <ComboBoxItem Content="Szünet"/>
-            <ComboBoxItem Content="Leállítás (memória felszabadítása)"/>
+            <ComboBoxItem Content="Leállítás"/>
+            <ComboBoxItem Content="Leállítás és azonnali ürítés"/>
         </ComboBox>
         <TextBlock Text="Másik alkalmazás hangot játszik le:"/>
         <ComboBox Name="AudioBox" HorizontalAlignment="Stretch">
@@ -77,13 +142,23 @@
         <ComboBox Name="DisplayBox" HorizontalAlignment="Stretch">
             <ComboBoxItem Content="Fut tovább"/>
             <ComboBoxItem Content="Szünet"/>
-            <ComboBoxItem Content="Leállítás (memória felszabadítása)"/>
+            <ComboBoxItem Content="Leállítás"/>
+            <ComboBoxItem Content="Leállítás és azonnali ürítés"/>
         </ComboBox>
         <CheckBox Name="FullscreenAllCheckBox" Content="Teljes méret / képernyő: minden monitorra vonatkozzon"/>
-        <CheckBox Name="AutoStartCheckBox" Content="Indítás a Windowszal"/>
-        <TextBlock Name="ErrorText" Foreground="Red" IsVisible="False" Text="A megadott mappa nem létezik."/>
-        <Button Content="Mentés és alkalmazás" HorizontalAlignment="Stretch"
-                HorizontalContentAlignment="Center" Click="SaveButton_Click"/>
+        </StackPanel>
+        </Expander>
     </StackPanel>
     </ScrollViewer>
+    <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="#38888888" Padding="20,12">
+        <StackPanel Spacing="8">
+            <TextBlock Name="ErrorText" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="False" Text="Válassz elérhető mappát a Tallózás gombbal."/>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <Button Content="Mégse" Click="Cancel_Click"/>
+                <Button Grid.Column="1" Name="SaveSettings" Classes="accent" Content="Mentés és alkalmazás" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" Click="SaveButton_Click"/>
+            </Grid>
+        </StackPanel>
+    </Border>
+    </Grid>
 </Window>

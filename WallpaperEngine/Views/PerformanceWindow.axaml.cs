@@ -13,6 +13,7 @@ public partial class PerformanceWindow : Window
 {
     private readonly MediaRamCache? _cache;
     private readonly DispatcherTimer _timer=new(){Interval=TimeSpan.FromSeconds(1)};
+    private Process? _process;
     private IoTotals? _previous;
     private long _last;
     private TimeSpan _cpu;
@@ -21,24 +22,54 @@ public partial class PerformanceWindow : Window
     {
         _cache=cache;
         _timer.Tick+=(_,_)=>Refresh();
-        Opened+=(_,_)=>{Refresh();_timer.Start();};
-        Closed+=(_,_)=>_timer.Stop();
+        Opened+=(_,_)=>{_process=Process.GetCurrentProcess(); Refresh();_timer.Start();};
+        Details.PropertyChanged+=(_,e)=> { if(e.Property==Expander.IsExpandedProperty && Details.IsExpanded) Refresh(); };
+        Closed+=(_,_)=>{ _timer.Stop(); _process?.Dispose(); _process=null; };
     }
     private static double MiB(long bytes)=>bytes/1048576d;
     private void Refresh()
     {
-        using var proc=Process.GetCurrentProcess();
+        if (_process is not { } proc || WindowState == WindowState.Minimized) return;
+        proc.Refresh();
         long now=Environment.TickCount64;
         double seconds=Math.Max(.001,(now-_last)/1000d);
         var cpu=proc.TotalProcessorTime;
         var io=StorageDiagnostics.ProcessIo(proc);
         string usage=_last==0?"—":$"{Math.Clamp((cpu-_cpu).TotalSeconds/seconds/Environment.ProcessorCount*100,0,100):F1}%";
+        var memory = StorageDiagnostics.Memory(proc);
+        Overview.Text = $"Processzorhasználat: {usage}\nA program által használt RAM: {MiB(memory.WorkingSet):N0} MiB (a gyorsítótárral együtt)";
+        long ok = StorageDiagnostics.MemoryFrames + StorageDiagnostics.SnapshotCount;
+        long missed = StorageDiagnostics.FailedFrames;
+        SimpleFrames.Text = ok + missed == 0 ? "Még nem volt videós képkockakérés." :
+            $"{ok} sikeres képkocka • {missed} sikertelen kérés az indítás óta." +
+            (missed > 0 ? "\nHa gyakran kimarad az áttűnés, próbálj kisebb felbontást vagy kompatibilitási módot." : "");
+        if(_cache!=null)
+        {
+            var c=_cache.Stats;
+            SimpleCache.Text = c.LimitBytes == 0 ? "Kikapcsolva. A fájlok közvetlenül nyílnak meg." :
+                $"{c.Entries} háttér a memóriában • {MiB(c.ResidentBytes):N0} / {MiB(c.LimitBytes):N0} MiB";
+            EmptyCache.IsEnabled = c.Entries > 0 || c.ReservedBytes > 0;
+            CacheProgress.IsVisible = c.LimitBytes > 0;
+            var status = _cache.PlaybackStatus;
+            RetentionText.IsVisible = c.LimitBytes > 0;
+            RetentionText.Text = status.UnderPressure ? "Kevés a szabad memória. Az új fájlok betöltése a tárba szünetel." :
+                !status.Stopped ? "A háttér aktív vagy szünetel." :
+                c.RetiredBytes > 0 ? "A tár ürítése az utolsó olvasó bezárásakor fejeződik be." :
+                c.Entries == 0 ? "A háttér leállt. A tár üres." :
+                status.DueAt is long due ? $"A háttér leállt. Ürítésig még {TimeSpan.FromMilliseconds(Math.Max(0,due-now)):mm\\:ss}." :
+                "A háttér leállt. A fájlok a memóriában maradnak.";
+            CacheProgress.Value=c.LimitBytes==0?0:Math.Clamp(100d*c.ResidentBytes/c.LimitBytes,0,100);
+        }
+        if (!Details.IsExpanded)
+        {
+            _last=now; _cpu=cpu; _previous=io;
+            return;
+        }
         string rate=io is {} current && _previous is {} old && current.Read>=old.Read && current.Written>=old.Written
             ? $"Olvasás: {(current.Read-old.Read)/1048576d/seconds:F2} MiB/s | Írás: {(current.Written-old.Written)/1048576d/seconds:F2} MiB/s"
             : "Olvasás/írás: —";
         string totals=io is {} count?$"Folyamat összesen: {count.Read/1048576d:F1} MiB olvasás, {count.Written/1048576d:F1} MiB írás":"Folyamat I/O nem érhető el";
         ProcessText.Text=$"CPU: {usage}\n{rate}\n{totals}";
-        var memory = StorageDiagnostics.Memory(proc);
         var heap = GC.GetGCMemoryInfo();
         string privateRam = memory.PrivateWorkingSet is long value ? $"{MiB(value):F1} MiB" : "nem elérhető";
         string loh = heap.Index > 0 && heap.GenerationInfo.Length > 3
@@ -51,17 +82,18 @@ public partial class PerformanceWindow : Window
             $"Halom: {MiB(heap.HeapSizeBytes):F1} MiB, ebből töredezett: {MiB(heap.FragmentedBytes):F1} MiB\n" +
             $"Nagy objektumok (LOH): {loh}\n" +
             $"Átmeneti puffer: {MiB(MemoryFrameProvider.BufferBytes):F1} MiB   •   Aktív segédlejátszó: {MemoryFrameProvider.ActiveDecoders}\n" +
-            $"Háttérréteg képei: {MainWindow.LiveImages}   •   Nyitott cache-olvasók: {_cache?.Stats.ActiveLeases ?? 0}";
+            $"Háttérréteg képei: {MainWindow.LiveImages}   •   Nyitott cache-olvasók: {_cache?.Stats.ActiveLeases ?? 0}\n" +
+            $"Betöltött állóképek: {MainWindow.Decoded}   •   Folyamatban: {MainWindow.ActiveDecodes}   •   Hibák: {MainWindow.DecodeErrors}\n" +
+            $"Nyitott Windows-objektumok (handle): {proc.HandleCount}   •   .NET-munkaszálak: {System.Threading.ThreadPool.ThreadCount}";
         _last=now;_cpu=cpu;_previous=io;
-        if(_cache!=null)
+        if (_cache != null)
         {
-            var c=_cache.Stats;
+            var c = _cache.Stats;
             double hit=c.Hits+c.Misses==0?0:100d*c.Hits/(c.Hits+c.Misses);
             CacheText.Text=$"Használat: {MiB(c.ResidentBytes):F1} / {MiB(c.LimitBytes):F0} MiB | Betöltés alatt: {MiB(c.ReservedBytes):F1} MiB\n" +
                 $"Ebből olvasóra váró törölt adat: {MiB(c.RetiredBytes):F1} MiB\n" +
-                $"Elemei: {c.Entries} | Cache-találatok: {c.Hits}, hiányok: {c.Misses} ({hit:F1}%)\n" +
+                $"Elemei: {c.Entries} | Találat: {c.Hits}, hiány: {c.Misses} ({hit:F1}%) | Előtöltve: {_cache.Preloaded}\n" +
                 $"Cache-be olvasva: {MiB(c.DiskBytes):F1} MiB | Közvetlen megnyitások: {c.Bypasses}";
-            CacheProgress.Value=c.LimitBytes==0?0:Math.Clamp(100d*c.ResidentBytes/c.LimitBytes,0,100);
         }
         SnapshotText.Text=$"Memóriából kinyert képkockák: {StorageDiagnostics.MemoryFrames}\n"+
             $"Kompatibilitási PNG-k: {StorageDiagnostics.SnapshotCount} ({MiB(StorageDiagnostics.SnapshotBytes):F1} MiB sikeresen beolvasott PNG)\n"+

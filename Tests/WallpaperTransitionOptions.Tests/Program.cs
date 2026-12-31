@@ -1,3 +1,5 @@
+using WallpaperEngine.Services.Performance;
+using WallpaperEngine.Services.Caching;
 using System.Text.Json;
 using WallpaperEngine.Services;
 using WallpaperEngine.Services.Transitions;
@@ -64,4 +66,59 @@ source[0] = "Áttűnés";
 Check(captured.RandomEffects!.SequenceEqual(new[] { "Glitch" }), "transition captures an independent options array");
 Check(TransitionCatalog.Effects.All(d => TransitionCatalog.Resolve(new(d.Name, 800, MotionDirection.Default, null)).Kind == d.Kind),
     "every registered concrete effect resolves correctly");
+
+var machine = new Machine(16384, 7000, 8, 1440, 1, false);
+Check(machine.Suggest().Profile == PerformanceProfile.Quality, "single QHD display");
+Check((machine with { Battery = true }).Suggest().Profile == PerformanceProfile.Eco, "battery overrides quality");
+Check((machine with { FreeMiB = 800 }).Suggest().Profile == PerformanceProfile.Eco, "low available memory");
+Check((machine with { TotalMiB = 0 }).Suggest().Profile == PerformanceProfile.Eco, "unknown RAM conservative");
+Check((machine with { Threads = 2 }).Suggest().Profile == PerformanceProfile.Eco, "limited CPU");
+Check((machine with { Displays = 2 }).Suggest().Profile == PerformanceProfile.Fast, "multiple displays");
+Check((machine with { Height = 1080 }).Suggest().Profile == PerformanceProfile.Balanced, "standard screen");
+var preset = new AppSettings { IntervalSeconds=13, FolderPath="folder", TransitionDurationMs=1300 };
+machine.Apply(preset,PerformanceProfile.Automatic);
+Check(preset.SnapshotMaxHeight == 1440 && preset.Profile==PerformanceProfile.Automatic, "automatic QHD cap");
+(machine with { Height=2160 }).Apply(preset,PerformanceProfile.Automatic);
+Check(preset.SnapshotMaxHeight == 2160 && preset.MediaCacheEnabled && preset.MediaCacheAuto, "automatic 4K");
+(machine with { Battery=true }).Apply(preset,PerformanceProfile.Quality);
+Check(preset.Profile==PerformanceProfile.Quality && preset.SnapshotMaxHeight==2160, "fixed profile wins");
+machine.Apply(preset,PerformanceProfile.Eco);
+Check(!preset.MediaCacheEnabled && preset.VideoSnapshotMode==SnapshotMode.Disabled, "eco avoids video captures");
+Check(preset.IntervalSeconds==13 && preset.TransitionDurationMs==1300 && preset.FolderPath=="folder", "unrelated settings unchanged");
+var legacyProfile=JsonSerializer.Deserialize<AppSettings>("{\"MediaCacheLimitMiB\":384,\"SnapshotMaxHeight\":480,\"VideoSnapshotMode\":1}")!;
+machine.Apply(legacyProfile,legacyProfile.Profile);
+Check(legacyProfile.Profile==PerformanceProfile.Custom && legacyProfile.MediaCacheLimitMiB==384 && legacyProfile.SnapshotMaxHeight==480 && legacyProfile.VideoSnapshotMode==SnapshotMode.Compatibility, "legacy settings preserved");
+var draft=legacyProfile.CopyForEditing();
+machine.Apply(draft,PerformanceProfile.Fast);
+Check(legacyProfile.Profile==PerformanceProfile.Custom && legacyProfile.SnapshotMaxHeight==480, "draft isolated from saved preferences");
+Check(JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(draft))!.Profile==PerformanceProfile.Fast, "profile survives restart");
+foreach(var name in new[]{"Shell_TrayWnd","Shell_SecondaryTrayWnd","NotifyIconOverflowWindow","TopLevelWindowForOverflowXamlIsland","TrayNotifyWnd","TrayClockWClass","ControlCenterWindow"})
+    Check(ForegroundRules.Ignore(name,"",false), $"skip tray surface {name}");
+Check(ForegroundRules.Ignore("#32768","Shell_TrayWnd",false),"tray menu");
+Check(ForegroundRules.Ignore("Popup","TopLevelWindowForOverflowXamlIsland",false),"hidden icons popup");
+Check(ForegroundRules.Ignore("Xaml_WindowedPopupClass","",true),"shell XAML popup");
+Check(!ForegroundRules.Ignore("CabinetWClass","",true),"Explorer file window stays eligible");
+Check(!ForegroundRules.Ignore("#32770","Notepad",false),"application dialog stays eligible");
+Check(!ForegroundRules.Ignore("GameWindow","",false),"game stays eligible");
+var defaults = new AppSettings();
+Check(defaults is { Retention: CacheRetention.Automatic, OnForeground: PlaybackAction.Stop,
+    OnMaximized: PlaybackAction.Stop, OnFullscreen: PlaybackAction.StopAndClear,
+    OnDisplayOff: PlaybackAction.StopAndClear, OnAudio: PlaybackAction.Mute }, "fresh playback defaults");
+var prior = AppSettings.Parse("""{"OnForeground":1,"OnMaximized":3,"OnFullscreen":3,"OnDisplayOff":3}""")!;
+Check(prior is { OnForeground: PlaybackAction.Mute, OnMaximized: PlaybackAction.Stop,
+    OnFullscreen: PlaybackAction.StopAndClear, OnDisplayOff: PlaybackAction.StopAndClear },
+    "legacy mute preserved and full-screen/sleep stops keep immediate release");
+var persisted = new AppSettings { OnForeground = PlaybackAction.StopAndClear,
+    OnFullscreen = PlaybackAction.Stop, OnDisplayOff = PlaybackAction.Stop, Retention = CacheRetention.Keep };
+var restored = AppSettings.Parse(JsonSerializer.Serialize(persisted))!;
+Check(restored is { OnForeground: PlaybackAction.StopAndClear, OnFullscreen: PlaybackAction.Stop,
+    OnDisplayOff: PlaybackAction.Stop, Retention: CacheRetention.Keep }, "custom stop choices survive reload");
+var bad = AppSettings.Parse("""{"Retention":-5,"OnAudio":3,"OnDisplayOff":1,"OnForeground":73}""")!;
+Check(bad is { Retention: CacheRetention.Automatic, OnAudio: PlaybackAction.Mute,
+    OnDisplayOff: PlaybackAction.StopAndClear, OnForeground: PlaybackAction.Stop }, "invalid rules normalized");
+new Machine(16384,7000,8,1440,1,false).Apply(restored, PerformanceProfile.Automatic);
+Check(restored.Retention == CacheRetention.Keep && restored.OnForeground == PlaybackAction.StopAndClear,
+    "automatic profile does not overwrite stop settings");
+Check(PlaybackAction.StopAndClear > PlaybackAction.Stop && (int)PlaybackAction.Stop == 3,
+    "new action has highest priority and stable old identifiers");
 Console.WriteLine($"{passed} checks passed.");

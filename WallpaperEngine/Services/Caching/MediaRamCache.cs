@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace WallpaperEngine.Services.Caching;
 
@@ -75,37 +76,167 @@ public sealed class MediaRamCache
         get { lock (_gate) return new(_resident,_reserved,_limit,_entries.Count,_hits,_misses,Interlocked.Read(ref _diskBytes),_bypasses,_leases,_retired); }
     }
 
+    // A rotating playlist larger than an LRU cache can evict every entry
+    // just before reuse. Admit a stable subset independent of shuffle order.
+    private HashSet<string>? _plan;
+    private (string Path, int Epoch)[]? _pending;
+    private bool _warming, _pressure;
+    private readonly StopPolicy _stop = new();
+    internal StopStatus PlaybackStatus { get { lock (_gate) return _stop.Status(_pressure); } }
+
+    internal void UpdatePlayback(bool allStopped, bool hard, CacheRetention retention, long now)
+    {
+        lock (_gate)
+        {
+            bool entering = allStopped && !_stop.Stopped;
+            if (_stop.Update(allStopped, hard, retention, now)) ClearLocked();
+            else if (entering) Invalidate(); // cancel queued and in-flight reads, retain completed entries
+        }
+    }
+
+    private long _preloaded;
+    internal long Preloaded { get { lock (_gate) return _preloaded; } }
+    internal bool Warming { get { lock (_gate) return _warming; } }
+
+    internal static HashSet<string> Plan(IEnumerable<FileInfo> files, long budget, CancellationToken ct)
+    {
+        var candidates = new List<(long Size, string Path)>();
+        foreach (var file in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                long n = file.Length;
+                if (n > 0 && n <= Math.Min(budget, 512 * CacheSizeAdvisor.MiB))
+                    candidates.Add((n, file.FullName));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        candidates.Sort((a,b) => a.Size != b.Size ? a.Size.CompareTo(b.Size)
+            : StringComparer.OrdinalIgnoreCase.Compare(a.Path,b.Path));
+        var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in candidates)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (item.Size > budget) break;
+            if (selected.Add(item.Path)) budget -= item.Size;
+        }
+        return selected;
+    }
+
+    internal void SetPlan(HashSet<string>? plan)
+    {
+        lock (_gate)
+        {
+            _plan = plan;
+            Invalidate();
+            if (plan != null)
+                foreach (var e in _entries.Values.ToArray())
+                    if (!plan.Contains(e.Path)) Retire(e);
+        }
+    }
+
+    private void Invalidate()
+    {
+        _generation++;
+        _pending = null;
+    }
+
+    // Only the most recent upcoming screen group waits behind the current read.
+    internal void Preload(string[] files, int start, int count)
+    {
+        lock (_gate)
+        {
+            if (_stop.Stopped || _pressure || _limit == 0 || _plan == null || files.Length == 0) return;
+            _pending = null;
+            List<(string, int)>? next = null;
+            for (int i = 0; i < Math.Min(count, files.Length); i++)
+            {
+                string path = files[(start+i) % files.Length];
+                if (_plan.Contains(path) && !_entries.ContainsKey(path))
+                    (next ??= new()).Add((path, _generation));
+            }
+            if (next == null) return;
+            _pending = next.ToArray();
+            if (_warming) return;
+            _warming = true;
+            _ = Task.Run(Warm);
+        }
+    }
+
+    private void Warm()
+    {
+        while (true)
+        {
+            (string Path, int Epoch)[] batch;
+            lock (_gate)
+            {
+                if (_pending == null) { _warming = false; return; }
+                batch = _pending;
+                _pending = null;
+            }
+            foreach (var job in batch)
+            {
+                lock (_gate) if (_pending != null || job.Epoch != _generation) break;
+                try { Open(job.Path, default, job.Epoch)?.Dispose(); }
+                catch (Exception ex) when (ex is ArgumentException or NotSupportedException or OutOfMemoryException) { }
+            }
+        }
+    }
+
     public void Configure(bool enabled, int limitMiB)
     {
         lock (_gate)
         {
             long limit = enabled && limitMiB > 0 ? CacheSizeAdvisor.ClampLimit(limitMiB)*CacheSizeAdvisor.MiB : 0;
             if (limit == _limit) return;
-            _limit = limit; _generation++;
+            _limit = limit; _plan = null; Invalidate();
             if (_limit == 0)
                 foreach (var entry in _entries.Values.ToArray()) Retire(entry);
             EvictUntil(0);
         }
     }
 
+    private const long Critical = 512 * CacheSizeAdvisor.MiB;
+    private const long Low = 1024 * CacheSizeAdvisor.MiB;
+    private const long Recovery = 1280 * CacheSizeAdvisor.MiB;
+
     public bool TrimForPressure()
     {
-        if (_available() >= 512 * CacheSizeAdvisor.MiB) return false;
+        long free = _available();
         lock (_gate)
         {
-            _generation++;
-            while (_idle.First is { } node) Retire(node.Value);
+            if (free >= Recovery) _pressure = false;
+            if (free >= Low) return false;
+            _pressure = true;
+            if (free < Critical)
+            {
+                // In-use data will be released only after the last reader closes.
+                ClearLocked();
+            }
+            else
+            {
+                Invalidate();
+                long reclaim = (_resident - _retired + 3) / 4;
+                while (reclaim > 0 && _idle.First is { } node)
+                {
+                    reclaim -= node.Value.Data.LongLength;
+                    Retire(node.Value);
+                }
+            }
             return true;
         }
     }
 
+    private void ClearLocked()
+    {
+        Invalidate();
+        foreach (var entry in _entries.Values.ToArray()) Retire(entry);
+    }
+
     public void Clear()
     {
-        lock (_gate)
-        {
-            _generation++;
-            foreach (var entry in _entries.Values.ToArray()) Retire(entry);
-        }
+        lock (_gate) ClearLocked();
     }
 
     private void Retire(Entry e)
@@ -166,13 +297,23 @@ public sealed class MediaRamCache
 
     // null means use normal file playback. Large files and pinned entries
     // never cause an allocation beyond the configured logical cache budget.
-    public Stream? TryOpen(string file, CancellationToken ct)
+    public Stream? TryOpen(string file, CancellationToken ct) => Open(file, ct, null);
+
+    private Stream? Open(string file, CancellationToken ct, int? epoch)
     {
         ct.ThrowIfCancellationRequested();
-        lock (_gate) if (_limit==0) { _bypasses++; return null; }
+        bool warm = epoch.HasValue;
+        int requested;
+        lock (_gate)
+        {
+            requested = _generation;
+            if (_stop.Stopped || _limit == 0 || (warm && epoch != _generation) || (_plan != null && !_plan.Contains(file)))
+            { if (!warm) _bypasses++; return null; }
+        }
         // Hits on one monitor need not queue behind a different slow cache fill.
         // On contention, recheck both metadata and ownership under the cache lock.
-        if (!_loads.Wait(0, ct))
+        if (warm) _loads.Wait(ct);
+        else if (!_loads.Wait(0, ct))
         {
             try
             {
@@ -182,7 +323,7 @@ public sealed class MediaRamCache
                     long size = hit.Length;
                     var stamp = hit.LastWriteTimeUtc;
                     lock (_gate)
-                        if (_limit > 0 && _entries.TryGetValue(hit.FullName, out var cached) &&
+                        if (requested == _generation && _limit > 0 && _entries.TryGetValue(hit.FullName, out var cached) &&
                             cached.Data.LongLength == size && cached.Modified == stamp)
                         {
                             ct.ThrowIfCancellationRequested();
@@ -192,10 +333,13 @@ public sealed class MediaRamCache
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            // Direct streaming can begin even while another file is being read.
+            lock (_gate) if (_plan != null) { _bypasses++; return null; }
             _loads.Wait(ct);
         }
         try
         {
+            if (warm && epoch != Volatile.Read(ref _generation)) return null;
             string path=Path.GetFullPath(file);
             var info=new FileInfo(path);
             if (!info.Exists) { lock(_gate) if(_entries.TryGetValue(path,out var missing)) Retire(missing); return null; }
@@ -204,18 +348,26 @@ public sealed class MediaRamCache
             ct.ThrowIfCancellationRequested();
             lock (_gate)
             {
+                if (requested != _generation || _stop.Stopped || (warm && epoch != _generation) || (_plan != null && !_plan.Contains(path))) return null;
                 if (_entries.TryGetValue(path,out var entry))
                 {
                     if (entry.Data.LongLength==length && entry.Modified==modified && _limit>0)
-                    { _hits++; return Lease(entry); }
+                    { if (warm) return null; _hits++; return Lease(entry); }
                     Retire(entry);
                 }
-                _misses++;
-                if (length<=0 || length>512*CacheSizeAdvisor.MiB || length>_limit ||
-                    _available() < length+512*CacheSizeAdvisor.MiB)
-                { _bypasses++; return null; }
-                EvictUntil(length);
-                if (_resident+_reserved+length>_limit) { _bypasses++;return null; }
+                if (!warm)
+                {
+                    _misses++;
+                    if (_plan != null && length > 8 * CacheSizeAdvisor.MiB)
+                    { _bypasses++; return null; }
+                }
+                long free = _available();
+                if (free >= Recovery) _pressure = false;
+                if (_pressure || free < Low || length<=0 || length>512*CacheSizeAdvisor.MiB || length>_limit ||
+                    free < length + Critical)
+                { if (!warm) _bypasses++; return null; }
+                if (_plan == null) EvictUntil(length);
+                if (_resident+_reserved+length>_limit) { if (!warm) _bypasses++;return null; }
                 _reserved+=length; generation=_generation;
             }
             NativeBlock? data = null;
@@ -226,7 +378,7 @@ public sealed class MediaRamCache
                 using var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1,FileOptions.SequentialScan);
                 using var output = new UnmanagedMemoryStream(data, 0, length, FileAccess.Write);
                 // One small reusable buffer per cache, protected by _loads.
-                var chunk = _chunk ??= new byte[64 * 1024];
+                var chunk = _chunk ??= new byte[256 * 1024];
                 int offset=0;
                 while(offset<length)
                 {
@@ -243,28 +395,36 @@ public sealed class MediaRamCache
                 lock(_gate)
                 {
                     if(generation!=_generation || _limit==0 || _resident+_reserved>_limit)
-                    { _bypasses++; return null; }
+                    { if (!warm) _bypasses++; return null; }
                     var e=new Entry{Path=path,Data=data,Modified=modified};
                     ct.ThrowIfCancellationRequested();
                     _entries[path]=e;
-                    Stream result;
-                    try { result=Lease(e); }
+                    Stream? result = null;
+                    try
+                    {
+                        if (warm)
+                        {
+                            e.IdleNode = _idle.AddLast(e);
+                            _preloaded++;
+                        }
+                        else result = Lease(e);
+                    }
                     catch { _entries.Remove(path); throw; }
                     _resident+=length; _reserved-=length; committed=true;
                     return result;
                 }
             }
-            catch(IOException) { lock(_gate) _bypasses++; return null; }
-            catch(UnauthorizedAccessException) { lock(_gate) _bypasses++; return null; }
-            catch(OutOfMemoryException) { lock(_gate) _bypasses++; return null; }
+            catch(IOException) { lock(_gate) if (!warm) _bypasses++; return null; }
+            catch(UnauthorizedAccessException) { lock(_gate) if (!warm) _bypasses++; return null; }
+            catch(OutOfMemoryException) { lock(_gate) if (!warm) _bypasses++; return null; }
             finally
             {
                 if (!committed) data?.Dispose();
                 lock(_gate) { if(!committed) _reserved-=length; EvictUntil(0); }
             }
         }
-        catch(IOException) { lock(_gate) _bypasses++; return null; }
-        catch(UnauthorizedAccessException) { lock(_gate) _bypasses++; return null; }
+        catch(IOException) { lock(_gate) if (!warm) _bypasses++; return null; }
+        catch(UnauthorizedAccessException) { lock(_gate) if (!warm) _bypasses++; return null; }
         finally { _loads.Release(); }
     }
 }

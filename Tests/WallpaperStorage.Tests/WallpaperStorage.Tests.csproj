@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../WallpaperEngine/Services/Caching/StopPolicy.cs" Link="StopPolicy.cs" />
     <Compile Include="../../WallpaperEngine/Services/Caching/CacheSizeAdvisor.cs" Link="CacheSizeAdvisor.cs" />
     <Compile Include="../../WallpaperEngine/Services/Caching/MediaRamCache.cs" Link="MediaRamCache.cs" />
   </ItemGroup>

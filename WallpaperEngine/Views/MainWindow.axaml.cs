@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -30,7 +29,7 @@ namespace WallpaperEngine.Views
         private readonly LibVLC? _libVlc;
         private readonly MediaPlayer? _player;
         private readonly TransitionSnapshotStore _snapshots = new();
-        private readonly MediaRamCache _cache = null!;
+        private readonly MediaRamCache _cache;
         private volatile SnapshotMode _snapshotMode = SnapshotMode.Memory;
         private volatile int _snapshotHeight = 1080;
         private Stream? _mediaStream;
@@ -48,7 +47,11 @@ namespace WallpaperEngine.Views
         private volatile bool _statePending;
         private long _lastStatePoll;
         private Task? _shutdown;
-        private static int _liveImages;
+        private static int _liveImages, _activeDecodes;
+        private static long _decoded, _decodeErrors;
+        internal static int ActiveDecodes => Volatile.Read(ref _activeDecodes);
+        internal static long Decoded => Interlocked.Read(ref _decoded);
+        internal static long DecodeErrors => Interlocked.Read(ref _decodeErrors);
         internal static int LiveImages => Volatile.Read(ref _liveImages);
 
         // Csak a sorosított videóműveletek használják.
@@ -61,12 +64,17 @@ namespace WallpaperEngine.Views
         public bool IsTransitioning => _load != null;
         public PixelRect ScreenBounds => _screen?.Bounds ?? default;
 
-        public MainWindow() => InitializeComponent();
+        public MainWindow() : this(new MediaRamCache()) { }
 
-        public MainWindow(Screen screen, LibVLC libVlc, MediaRamCache cache) : this()
+        internal MainWindow(MediaRamCache cache)
+        {
+            _cache = cache;
+            InitializeComponent();
+        }
+
+        public MainWindow(Screen screen, LibVLC libVlc, MediaRamCache cache) : this(cache)
         {
             _screen = screen;
-            _cache = cache;
             _libVlc = libVlc;
             _player = new MediaPlayer(libVlc)
             {
@@ -250,12 +258,23 @@ namespace WallpaperEngine.Views
                 }
                 else
                 {
-                    int width = _screen?.Bounds.Width ?? 1920;
+                    var viewport = _screen?.Bounds.Size ?? new PixelSize(1920, 1080);
                     unowned = await Task.Run(() =>
                     {
                         ct.ThrowIfCancellationRequested();
-                        using var stream = _cache.TryOpen(file, ct) ?? File.OpenRead(file);
-                        return Bitmap.DecodeToWidth(stream, width);
+                        Interlocked.Increment(ref _activeDecodes);
+                        try
+                        {
+                            using var cached = _cache.TryOpen(file, ct);
+                            ct.ThrowIfCancellationRequested();
+                            using var direct = cached == null ? File.OpenRead(file) : null;
+                            var result = StillImageDecoder.Decode(cached ?? direct!, viewport, ct);
+                            Interlocked.Increment(ref _decoded);
+                            return result;
+                        }
+                        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                        catch { Interlocked.Increment(ref _decodeErrors); throw; }
+                        finally { Interlocked.Decrement(ref _activeDecodes); }
                     }, ct);
                     if (!Current(ct)) return;
 
@@ -267,7 +286,9 @@ namespace WallpaperEngine.Views
                     // Queueing, rather than awaiting Stop on the UI thread, also
                     // serializes it before any subsequent video request.
                     VideoLayer.IsVisible = false;
-                    Enqueue(StopForImage);
+                    // A completed queue publishes the last player state. Still pictures
+                    // alone never need to schedule work on the native video queue.
+                    if (!_videoQueue.IsCompleted || _playing != null) Enqueue(StopForImage);
                     var bitmap = unowned!;
                     unowned = null;
                     await SetImageAsync(bitmap, effect, ct);
@@ -425,7 +446,7 @@ namespace WallpaperEngine.Views
             _action = action;
             SlideshowBlocked = action >= PlaybackAction.Pause;
             if (_closing) return;
-            if (action == PlaybackAction.Stop)
+            if (action >= PlaybackAction.Stop)
             {
                 if (!_released) Release();
                 return;
@@ -433,7 +454,7 @@ namespace WallpaperEngine.Views
             if (_released)
             {
                 _released = false;
-                DesktopHost.SetVisible(_hwnd, true);
+                if (_hwnd != IntPtr.Zero) DesktopHost.SetVisible(_hwnd, true);
                 Load(TransitionOptions.None);
                 return;
             }
@@ -488,7 +509,7 @@ namespace WallpaperEngine.Views
         {
             _released = true;
             CancelLoad();
-            Enqueue(() =>
+            if (!_videoQueue.IsCompleted || _playing != null) Enqueue(() =>
             {
                 if (_player == null) return;
                 if (_player.State is VLCState.Playing or VLCState.Paused)
@@ -497,7 +518,7 @@ namespace WallpaperEngine.Views
             });
             ClearImages();
             VideoLayer.IsVisible = false;
-            DesktopHost.SetVisible(_hwnd, false);
+            if (_hwnd != IntPtr.Zero) DesktopHost.SetVisible(_hwnd, false);
         }
 
         public Task ShutdownAsync() => _shutdown ??= ClosePlayerAsync();
@@ -531,7 +552,7 @@ namespace WallpaperEngine.Views
         {
             while (ImageLayer.Children.Count > 1)
                 RemoveImage((Image)ImageLayer.Children[0]);
-            if (ImageLayer.Children.OfType<Image>().FirstOrDefault() is { } current)
+            if (ImageLayer.Children.Count != 0 && ImageLayer.Children[0] is Image current)
             {
                 current.Opacity = 1;
                 current.RenderTransform = null;
@@ -541,7 +562,7 @@ namespace WallpaperEngine.Views
         private async Task SetImageAsync(Bitmap bitmap, IPageTransition? effect, CancellationToken ct)
         {
             NormalizeImages();
-            var old = ImageLayer.Children.OfType<Image>().FirstOrDefault();
+            var old = ImageLayer.Children.Count != 0 ? (Image)ImageLayer.Children[0] : null;
             var next = new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
             try { ImageLayer.Children.Add(next); }
             catch { next.Source = null; bitmap.Dispose(); throw; }

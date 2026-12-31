@@ -2,10 +2,34 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="WallpaperEngine.Views.PerformanceWindow"
         Title="WallpaperThing – Teljesítmény és diagnosztika"
-        Width="690" Height="760" MinWidth="400" MinHeight="360">
+        Width="560" Height="570" MinWidth="400" MinHeight="360">
+    <Window.Styles>
+        <Style Selector="TextBlock.note">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Opacity" Value="0.8"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="17"/>
+        </Style>
+    </Window.Styles>
     <ScrollViewer>
         <StackPanel Margin="20" Spacing="12">
             <TextBlock Text="Teljesítmény" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock Name="Overview" TextWrapping="Wrap"/>
+            <Separator/>
+            <TextBlock Text="Gyorsítótár" Classes="section"/>
+            <TextBlock Name="SimpleCache" TextWrapping="Wrap"/>
+            <TextBlock Name="RetentionText" Classes="note"/>
+            <ProgressBar Name="CacheProgress" Minimum="0" Maximum="100"/>
+            <Button Name="EmptyCache" Content="Gyorsítótár ürítése" Click="ClearCache_Click"/>
+            <TextBlock Classes="note" Text="Az ürítés után a háttérfájlok megmaradnak. A gyorsítótár használat közben újra feltöltődhet."/>
+            <Separator/>
+            <TextBlock Text="Videós átmenetek" Classes="section"/>
+            <TextBlock Name="SimpleFrames" TextWrapping="Wrap"/>
+            <Expander Name="Details" Header="Részletes diagnosztika" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="10">
             <TextBlock Name="ProcessText" TextWrapping="Wrap"/>
             <TextBlock Text="Memória" FontWeight="SemiBold"/>
             <TextBlock Name="MemoryText" TextWrapping="Wrap"/>
@@ -13,12 +37,12 @@
             <Separator/>
             <TextBlock Text="Média RAM-cache (natív)" FontWeight="SemiBold"/>
             <TextBlock Name="CacheText" TextWrapping="Wrap"/>
-            <ProgressBar Name="CacheProgress" Minimum="0" Maximum="100"/>
-            <Button Content="Gyorsítótár ürítése" Click="ClearCache_Click"/>
             <Separator/>
             <TextBlock Text="Átmeneti képkockák" FontWeight="SemiBold"/>
             <TextBlock Name="SnapshotText" TextWrapping="Wrap"/>
             <TextBlock Text="A folyamat I/O számlálói logikai műveletek (nem kizárólag fizikai SSD-írások). A cache számlálói az alkalmazás által végzett betöltéseket mutatják." TextWrapping="Wrap" Opacity="0.75"/>
+                </StackPanel>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </Window>

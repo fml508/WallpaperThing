@@ -6,9 +6,27 @@
 ## Wallpaper Program
 This program sets pictures and videos as your desktop background and changes them at a given interval. It is built with cross-platform tools, but currently runs on **Windows only**.
 
-**Current development version:** v2.6.2 (Windows executable version: 2.6.2.0)
+**Current development version:** v2.7.0 (Windows executable version: 2.7.0.0)
 
-### Features (v2.6.2)
+### Getting started
+
+On a new installation, choose a wallpaper folder and save. **Automatic** picks a profile at startup from total and free RAM, logical processors, screen count and height, and Windows power status. This local estimate sends no data and runs no graphics benchmark. The folder scan checks names and sizes in the selected folder. Use **Új felmérés** to refresh the suggestion.
+
+| Profile | Cache | Video transitions |
+|---|---|---|
+| Energiatakarékos | Off | Direct switch |
+| Kiegyensúlyozott | Auto-sized | Up to 1080p |
+| Teljesítmény | Auto-sized | Up to 720p |
+| Maximális képminőség | Auto-sized | Up to 2160p, capped at 1440p when automatically selected for a QHD display |
+| Egyéni | Manual or auto-sized | Your choice, including temporary PNG mode |
+
+Upgrades keep your previous settings under **Egyéni**. Choose **Automatikus** to opt in. Fixed profiles stay selected after restarting. Changing a memory or frame setting selects **Egyéni**. Save to apply, or cancel to keep your previous preferences. Frame resolution affects the transition only. The profile does not change your folder, rotation interval, effects, sound or application rules.
+
+Right-click the tray icon for settings. The foreground rule skips recognized notification-area panels and their menus. Full-screen, maximized, audio and display rules still apply. The performance window shows a summary first. Expand **Részletes diagnosztika** for all counters.
+
+### Features (v2.7.0)
+- If the library exceeds the cache budget, smaller files take priority and the rest play directly. The next wallpaper loads in the background. Prefetches have their own counter and the hit rate covers cache lookups only. Files over 8 MiB can start playing without waiting for a full cache fill.
+- Automatic sizing adds 10% headroom and rounds up in 64 MiB steps within 128 MiB to 8 GiB, capped at a quarter of available memory. With less than 1 GiB free, the recommendation is zero. Save automatic settings again to recalculate the stored limit.
 - Clearing the native RAM cache frees idle blocks immediately. Active blocks stay valid until their last reader closes. The limit covers cached media bytes. Diagnostics distinguish total and private working set, private commit and managed heap fragmentation. The last GC snapshot can differ from the current estimate.
 - **Storage optimization:** optional shared bounded RAM cache for compressed media, automatic recommendation based on folder size and available RAM, experimental memory-only video frame extraction with direct-switch fallback, optional PNG compatibility mode, configurable snapshot resolution, and live logical process I/O/cache diagnostics.
 **Wallpapers**
@@ -28,14 +46,18 @@ Configure how the wallpaper behaves in each of the following situations:
 
 | Situation | Default action |
 | --- | --- |
-| Another application is in the foreground | Mute |
+| Another application is in the foreground | Stop |
 | Another application is maximized | Stop |
-| Another application is fullscreen | Stop |
+| Another application is fullscreen | Stop and clear immediately |
 | Another application is playing audio | Mute |
-| The display is asleep | Stop |
+| The display is asleep | Stop and clear immediately |
 
-- Available actions: **Keep playing**, **Mute**, **Pause** and **Stop**. Audio detection offers Keep playing/Mute, and display sleep offers Keep playing/Pause/Stop.
-- When several conditions apply at once, the strictest action takes priority: **Stop > Pause > Mute > Keep playing**.
+- Priority from highest to lowest is **Stop and clear immediately**, **Stop**, **Pause**, **Mute**, **Keep playing**. Audio detection offers only Keep playing and Mute. Display sleep excludes Mute.
+- Find **Cache on stop** under games, applications and sleep. Automatic keeps loaded files for five minutes. Resuming cancels the countdown. You can also clear immediately, wait 1, 5, 15 or 30 minutes or keep files without a timer.
+- An explicit immediate release overrides the timer once all displays stop. Preloading then stops too. Clearing the cache leaves files on disk intact.
+- Every 10 seconds, if less than 1 GiB is free, the app tries to reclaim a quarter of the active cache, starting with the oldest idle entries. Below 512 MiB it clears the cache, deferring leased buffers until the final reader closes. New admissions then require 1280 MiB free. Memory pressure overrides every retention choice.
+- Existing fullscreen and display sleep stops keep immediate release. Existing foreground and maximized stops use automatic retention. Other valid choices are preserved. Changing a performance profile leaves these rules alone.
+- Still images are center-cropped to the display. The view handles upscaling small images. A single decoded surface is limited to 96 million pixels. An image is skipped if its decoder cannot scale below this limit.
 - **Stop** releases the video decoder or image resources and hides the wallpaper window, revealing the original Windows desktop background. When playback resumes, the video continues from its previous position.
 - The current wallpaper is preserved when settings are applied without changing the media folder; the playback order is also preserved unless shuffle mode changes.
 - Maximized/fullscreen rules can apply to the affected monitor or to all monitors.
@@ -151,7 +173,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete release history in English and
 
 ## Testing & Verification
 
-The five v2.6.2 test projects cover online sources using fixtures (53 checks), PNG capture (9), transition settings (16), caching (32) and completing and cancelling all effects (152). Run these 262 checks from the repository root.
+The five v2.7.0 test projects cover online sources using fixtures (53 checks), PNG capture (9), transitions, profiles and playback rules (50), caching (63), effects and still image decoding (159). Run these 334 checks from the repository root.
 
 ```powershell
 dotnet run --project WallpaperEngine\Tests\WallpaperSources.Tests.csproj
@@ -160,6 +182,8 @@ dotnet run --project Tests\WallpaperTransitionOptions.Tests\WallpaperTransitionO
 dotnet run --project Tests\WallpaperStorage.Tests\WallpaperStorage.Tests.csproj
 dotnet run --project Tests\WallpaperEffects.Tests -c Release
 ```
+
+Run `dotnet run --project Tests/WallpaperStillStress.Tests -c Release -- 1440` for accelerated slideshow testing with five temporary images, stop/resume checks and cleanup. The default runs a fade every tenth switch. Append `--fade` after the count for a fade on every switch.
 
 Use a local H.264 video at least two seconds long for the separate memory test. It exercises the temporary LibVLC player and frame cleanup. Check private memory and managed heap trends separately in the full Windows application once the cache has warmed up.
 

@@ -6,7 +6,7 @@ void Check(bool ok,string message)
     Console.WriteLine("PASS: "+message); count++;
 }
 const long MiB=CacheSizeAdvisor.MiB;
-Check(CacheSizeAdvisor.Recommend(546_164_473,8*1024*MiB)==1024,"521 MiB library recommends 1 GiB if available");
+Check(CacheSizeAdvisor.Recommend(546_164_473,8*1024*MiB)==576,"521 MiB library gets 576 MiB with headroom");
 Check(CacheSizeAdvisor.Recommend(546_164_473,2*1024*MiB)==512,"recommendation respects available RAM");
 Check(CacheSizeAdvisor.Recommend(100*MiB,400*MiB)==0,"low RAM recommendation disabled");
 Check(CacheSizeAdvisor.ClampLimit(-1)==128 && CacheSizeAdvisor.ClampLimit(90000)==8192,"manual limit boundaries");
@@ -99,6 +99,137 @@ try
         Check(keep.ReadByte()==pattern[0],"memory pressure preserves active read");
         avail=8192*MiB;
     }
+    cache.Clear();
+    var large=Path.Combine(folder,"large.mp4");
+    using (var file=File.Create(large)) file.SetLength(9*MiB);
+    var paths=new[]{large,a,b};
+    var small=MediaRamCache.Plan(paths.Select(x=>new FileInfo(x)),pattern.Length+2,default);
+    Check(small.SetEquals(new[]{a,b}),"a partial cache keeps smaller files");
+    Check(small.SetEquals(MediaRamCache.Plan(paths.Reverse().Select(x=>new FileInfo(x)),pattern.Length+2,default)),
+        "selection is independent of playback order");
+    cache.SetPlan(small);
+    long baselineBytes=cache.Stats.DiskBytes;
+    for(int loop=0;loop<5;loop++)
+        foreach(string path in paths)
+        {
+            using var stream=cache.TryOpen(path,default);
+            if ((path==large)!=(stream==null)) throw new Exception("unexpected admission");
+        }
+    Check(cache.Stats.DiskBytes-baselineBytes==pattern.Length+2,"five loops read each admitted file just once");
+    cache.SetPlan(MediaRamCache.Plan(paths.Select(x=>new FileInfo(x)),128*MiB,default));
+    baselineBytes=cache.Stats.DiskBytes;
+    Check(cache.TryOpen(large,default)==null && cache.Stats.DiskBytes==baselineBytes,"cold large file goes directly to playback");
+    long hits=cache.Stats.Hits, misses=cache.Stats.Misses;
+    cache.Preload(paths,0,1);
+    void Drain() { if (!SpinWait.SpinUntil(()=>!cache.Warming,10000)) throw new TimeoutException(); }
+    Drain();
+    Check(cache.Stats.DiskBytes-baselineBytes==9*MiB && cache.Preloaded==1 && cache.Stats.Hits==hits && cache.Stats.Misses==misses,
+        "preload reads once without changing demand counters");
+    using (var active=cache.TryOpen(large,default)!)
+    {
+        cache.SetPlan(small);
+        Check(cache.Stats.RetiredBytes==9*MiB && active.ReadByte()==0,"replan preserves active reader");
+    }
+    Check(cache.Stats.RetiredBytes==0,"replan releases after last reader");
+    cache.SetPlan(new HashSet<string>(paths));
+    for (int i=0;i<20;i++) { cache.Preload(paths,0,3); cache.Clear(); }
+    Drain();
+    Check(cache.Stats is { ReservedBytes:0, ResidentBytes:0, ActiveLeases:0, Entries:0 },
+        "clear invalidates both queued and active preloads");
+    avail=100*MiB;
+    cache.Preload(paths,0,3);
+    Drain();
+    Check(cache.Stats.ResidentBytes==0,"preload respects low memory");
+    avail=8192*MiB;
+    cache.Preload(paths,0,3);
+    cache.Configure(false,0);
+    Drain();
+    Check(cache.Stats.ResidentBytes==0 && cache.Stats.ReservedBytes==0,"disable cancels preload");
+    foreach (var (policy, minutes) in new[] {
+        (CacheRetention.Automatic,5), (CacheRetention.OneMinute,1), (CacheRetention.FiveMinutes,5),
+        (CacheRetention.FifteenMinutes,15), (CacheRetention.ThirtyMinutes,30) })
+    {
+        var clock = new StopPolicy();
+        long due = 990 + minutes * 60000L;
+        Check(!clock.Update(true,false,policy,990) && !clock.Update(true,false,policy,due-1) &&
+            clock.Update(true,false,policy,due) && !clock.Update(true,true,policy,due+1),
+            "one clear at deadline " + policy);
+    }
+    cache.Configure(true,128);
+    cache.SetPlan(new HashSet<string>(paths));
+    void Stop(long now, CacheRetention policy = CacheRetention.Automatic, bool hard = false) =>
+        cache.UpdatePlayback(true,hard,policy,now);
+    void Resume(long now) => cache.UpdatePlayback(false,false,CacheRetention.Automatic,now);
+    cache.Preload(paths,0,3);
+    Drain();
+    var filled = cache.Stats;
+    Stop(0);
+    Stop(299999);
+    Check(filled.Entries==3 && cache.Stats==filled && cache.PlaybackStatus.DueAt==300000,
+        "automatic keeps cache through a short stop");
+    Resume(299999);
+    using (var again=cache.TryOpen(a,default))
+        Check(again!=null && cache.Stats.DiskBytes==filled.DiskBytes,"resume hits retained bytes");
+    Stop(300001);
+    Check(cache.PlaybackStatus.DueAt==600001 && cache.Stats.Entries==3,"resume discards old deadline");
+    Stop(360001,CacheRetention.OneMinute);
+    Check(cache.Stats.ResidentBytes==0 && cache.PlaybackStatus.Cleared,"shorter policy immediately uses elapsed time");
+    cache.Preload(paths,0,3);
+    Drain();
+    Check(cache.TryOpen(a,default)==null && cache.Stats.ResidentBytes==0 &&
+        cache.Stats.DiskBytes==filled.DiskBytes, "stopped cache rejects demand and preload");
+    Resume(370000);
+    using (var stillOpen=cache.TryOpen(a,default)!)
+    {
+        cache.UpdatePlayback(false,true,CacheRetention.Immediate,370001);
+        Check(cache.Stats.Entries==1 && !cache.PlaybackStatus.Stopped,"one active monitor protects the shared cache");
+        Stop(370002,CacheRetention.Keep);
+        Stop(99999999,CacheRetention.Keep);
+        Check(cache.Stats.Entries==1 && cache.PlaybackStatus.DueAt==null,"keep has no idle deadline");
+        Stop(100000000,CacheRetention.Keep,true);
+        Check(cache.Stats.Entries==0 && cache.Stats.RetiredBytes==pattern.Length && stillOpen.ReadByte()==pattern[0],
+            "hard override during a soft stop defers leased memory");
+    }
+    Check(cache.Stats.ResidentBytes==0,"hard stop releases on final close");
+    Resume(100000010);
+    using (cache.TryOpen(b,default)) { }
+    Stop(100000011,CacheRetention.Immediate);
+    Check(cache.Stats.ResidentBytes==0,"immediate setting has no grace period");
+    for (int i=0;i<100;i++)
+    {
+        Resume(100000020+i*2);
+        cache.Preload(paths,0,3);
+        Stop(100000021+i*2);
+    }
+    Drain();
+    long stable=cache.Stats.DiskBytes;
+    cache.Preload(paths,0,3);
+    Drain();
+    Check(cache.Stats.DiskBytes==stable && cache.Stats.ReservedBytes==0 && !cache.Warming,
+        "100 rapid switches drain pending and active loads");
+    Resume(100001000);
+    cache.Clear();
+    cache.Preload(paths,0,3);
+    Drain();
+    using(var playing = cache.TryOpen(large,default)!)
+    {
+        avail=900*MiB;
+        Check(cache.TrimForPressure() && cache.PlaybackStatus.UnderPressure &&
+            cache.Stats.Entries==1 && playing.ReadByte()==0, "moderate pressure reclaims only idle bytes");
+        avail=1100*MiB;
+        Check(!cache.TrimForPressure() && cache.TryOpen(b,default)==null,"no refill near threshold");
+        avail=400*MiB;
+        Stop(100001020,CacheRetention.Keep);
+        Check(cache.TrimForPressure() && cache.Stats.RetiredBytes==9*MiB && playing.ReadByte()==0,
+            "critical pressure overrides keep without invalidating readers");
+    }
+    avail=2*1024*MiB;
+    cache.TrimForPressure();
+    Check(!cache.PlaybackStatus.UnderPressure && cache.Stats.ResidentBytes==0, "pressure recovery never refills a stopped cache");
+    Resume(100001030);
+    cache.Preload(paths,0,3);
+    Drain();
+    Check(cache.Stats.Entries==3 && cache.Stats.ActiveLeases==0,"preload works after pressure recovery and resume");
     cache.Clear();
     Console.WriteLine($"{count} checks passed.");
 }

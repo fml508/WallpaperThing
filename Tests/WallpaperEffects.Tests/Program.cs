@@ -67,6 +67,7 @@ Dispatcher.UIThread.Post(async () =>
 Dispatcher.UIThread.MainLoop(timeout.Token);
 if (error != null) throw error;
 if (passed != TransitionCatalog.Effects.Count*8) throw new TimeoutException("Effects test timed out");
+passed += StillChecks.Run();
 Console.WriteLine($"{passed} checks passed.");
 
 static Bitmap CreateBitmap(bool video)

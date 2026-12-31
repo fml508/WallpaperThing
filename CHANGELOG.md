@@ -6,6 +6,20 @@
 
 ## English
 
+### 2.7.0
+- Separate stopping playback from clearing the shared media cache. Support automatic retention, no timer, immediate release or a 1, 5, 15 or 30 minute delay. An explicit clear takes effect once every monitor has stopped.
+- Cancel preload on stop, reclaim idle entries gradually under memory pressure and protect open readers until they close.
+- Decode still images for the visible area and skip video queue work between stills. Add cache status, image counters and a repeatable headless slideshow test.
+- Add local startup recommendations, automatic and fixed performance profiles, and a manual override that preserves previous installations.
+- Explain memory and video settings, keep Save visible, and group advanced diagnostics under an expandable summary.
+- Exclude recognized taskbar flyouts, hidden-icon panels and tray menus from the foreground rule while keeping normal application windows eligible.
+
+### 2.6.3
+- Keep a stable subset of smaller files when a looping playlist exceeds the cache budget. Use finer automatic limits and count successful background loads separately.
+- Preload the next group of wallpapers with one worker. Stream cold files over 8 MiB directly and avoid waiting for busy cache loads. Invalidate pending work on clear, memory pressure or reconfiguration.
+- After all monitors stop for ten seconds, request a non-blocking collection if the last GC reported at least 128 MiB committed and readers and helper decoders are idle. Limit this to once every five minutes.
+- Test cache selection, preload cancellation and repeated playback with partial and full budgets.
+
 ### 2.6.2
 - Isolate the stress test PNG from the video cache, report temporary open failures and verify cleanup after decoding.
 - Moved compressed media to bounded native buffers. Eviction and clearing release idle buffers immediately and defer active ones until the last reader closes. Improved automatic limits between cache tiers.
@@ -101,6 +115,20 @@
 ---
 
 ## Magyar
+
+### 2.7.0
+- A lejátszás leállítása és a közös médiatár ürítése külön választható. A megőrzés lehet automatikus, időkorlát nélküli, azonnali ürítés vagy 1, 5, 15, illetve 30 perc. A külön kért azonnali ürítés az utolsó háttér leállásakor lép életbe.
+- Leálláskor megszakad az előtöltés. Kevés szabad memória esetén fokozatosan felszabadulnak a használaton kívüli adatok. A nyitott olvasók bezárásig használhatók.
+- Az állóképek a látható területhez igazodnak. Két állókép között kimarad a felesleges videóművelet. A diagnosztika jelzi a tár állapotát és a képbetöltéseket. Új teszt ellenőrzi a diavetítést grafikus asztal nélkül.
+- Helyi felmérés induláskor, automatikus és rögzített teljesítményprofilok, valamint a korábbi beállításokat megőrző egyéni mód.
+- Magyarázatok a memória és a videó beállításaihoz, mindig látható mentés és lenyitható részletes diagnosztika.
+- Az előtérszabály figyelmen kívül hagyja a felismert tálcapaneleket, a rejtett ikonok ablakát és a tálcamenüket. Az alkalmazásablakokra továbbra is érvényes.
+
+### 2.6.3
+- Ha a lejátszási lista túl nagy, a kisebb fájlok több körön át a gyorsítótárban maradnak. Finomabb lépésekben számol az automatikus keret, és külön számláló jelzi a sikeres előtöltéseket.
+- Egy háttérfeladat tölti elő a következő háttereket. A 8 MiB feletti, még nem tárolt fájlok azonnal megnyithatók közvetlenül. Foglalt cache esetén a lejátszás nem vár a betöltésre. Ürítés, memóriahiány és átállítás érvényteleníti a függő kéréseket.
+- Ha minden monitoron legalább tíz másodperce áll a lejátszás, nincs aktív olvasó vagy segéddekóder, és az utolsó GC legalább 128 MiB lekötött memóriát jelzett, a program nem blokkoló szemétgyűjtést kér. Erre legfeljebb ötpercenként egyszer kerülhet sor.
+- Új tesztek ellenőrzik a fájlok kiválasztását, az előtöltés megszakítását és az ismételt lejátszást kisebb és teljes kerettel.
 
 ### 2.6.2
 - A stresszteszt PNG-je külön gyorsítótárat kapott. A teszt jelzi az átmeneti megnyitási hibákat, és ellenőrzi a memória felszabadítását a dekódolás után.

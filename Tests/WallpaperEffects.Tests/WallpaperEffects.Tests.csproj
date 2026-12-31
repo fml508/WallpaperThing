@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless" Version="11.3.0" />
     <PackageReference Include="Avalonia.Skia" Version="11.3.0" />
+    <Compile Include="../../WallpaperEngine/Services/Rendering/StillImageDecoder.cs" />
     <Compile Include="../../WallpaperEngine/Services/Transitions/*.cs" />
   </ItemGroup>
 </Project>

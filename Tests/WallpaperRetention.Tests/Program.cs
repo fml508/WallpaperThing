@@ -45,3 +45,48 @@ try
     }
 }
 finally { cache.Clear(); folder.Delete(true); }
+
+// Equal-length playback loops, with completed lookahead between steps.
+// Measures cache fills only. Direct decoder reads depend on actual media.
+var cycleFolder = Directory.CreateTempSubdirectory("WallpaperThing-loop-");
+try
+{
+    int[] lengths = {5102464,3267591,645981,250037,3168919,11578173,67000979,
+        28000497,26665392,40243130,3607822,28920684,4722697,5449918,69297955,
+        5408532,60787014,96217210,26987199,9337696,19034093,25742760};
+    string[] paths = lengths.Select((n,i) =>
+    {
+        string path=Path.Combine(cycleFolder.FullName,i+".bin");
+        using var output=File.Create(path);
+        output.SetLength(n);
+        return path;
+    }).ToArray();
+    foreach (var (planned,limit) in new[]{(false,256),(true,256),(true,576)})
+    {
+        var test=new MediaRamCache(()=>8L*1024*MiB);
+        test.Configure(true,limit);
+        if(planned) test.SetPlan(MediaRamCache.Plan(paths.Select(x=>new FileInfo(x)),limit*MiB,default));
+        long first=0;
+        for(int pass=0;pass<5;pass++)
+        {
+            for(int i=0;i<paths.Length;i++)
+            {
+                using var reader=test.TryOpen(paths[i],default);
+                if (reader!=null && reader.Length!=lengths[i]) throw new Exception("Size mismatch");
+                if (planned)
+                {
+                    test.Preload(paths,i+1,1);
+                    if(!SpinWait.SpinUntil(()=>!test.Warming,30000)) throw new TimeoutException();
+                }
+            }
+            if(pass==0) first=test.Stats.DiskBytes;
+        }
+        var totals=test.Stats;
+        Console.WriteLine($"planned={planned}, limit={limit}, first={first/(double)MiB:F2} MiB, five loops={totals.DiskBytes/(double)MiB:F2} MiB, entries={totals.Entries}, bypasses={totals.Bypasses}");
+        test.Clear();
+        if (planned && (totals.DiskBytes!=first || totals.ResidentBytes>limit*MiB ||
+            totals.Entries==0 || (limit==576 && totals.Entries!=paths.Length)))
+            throw new Exception("Unexpected cache churn");
+    }
+}
+finally { cycleFolder.Delete(true); }

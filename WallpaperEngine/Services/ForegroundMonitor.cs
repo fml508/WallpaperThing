@@ -23,6 +23,9 @@ namespace WallpaperEngine.Services
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out int value, int size);
 
+        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
+        [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+
         // Masik program van-e eloterben (nem az asztal, talca vagy a sajat ablakunk)
         public static bool IsProgramInForeground() => IsProgram(GetForegroundWindow());
 
@@ -68,10 +71,27 @@ namespace WallpaperEngine.Services
             // DWMWA_CLOAKED: lathatatlan UWP vagy masik virtualis asztalon levo ablak
             if (DwmGetWindowAttribute(hWnd, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return false;
 
+            string name = ClassOf(hWnd);
+            if (ForegroundRules.Tray(name)) return false;
+            const uint GA_ROOTOWNER = 3;
+            var root = GetAncestor(hWnd, GA_ROOTOWNER);
+            string owner = root == IntPtr.Zero || root == hWnd ? "" : ClassOf(root);
+            if (root != IntPtr.Zero && root != hWnd)
+            {
+                GetWindowThreadProcessId(root, out uint ownerPid);
+                if (ownerPid == Environment.ProcessId) return false;
+            }
+            if (ForegroundRules.Ignore(name, owner, false)) return false;
+            if (!ForegroundRules.NeedsShellCheck(name)) return true;
+            GetWindowThreadProcessId(GetShellWindow(), out uint shellPid);
+            return !ForegroundRules.Ignore(name, owner, pid != 0 && pid == shellPid);
+        }
+
+        private static string ClassOf(IntPtr window)
+        {
             var name = (_className ??= new StringBuilder(256)).Clear();
-            GetClassName(hWnd, name, name.Capacity);
-            return name.ToString() is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd"
-                or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow");
+            GetClassName(window, name, name.Capacity);
+            return name.ToString();
         }
     }
 }
