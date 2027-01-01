@@ -6,7 +6,7 @@
 ## Wallpaper Program
 This program sets pictures and videos as your desktop background and changes them at a given interval. It is built with cross-platform tools, but currently runs on **Windows only**.
 
-**Current development version:** v2.8.0 (Windows executable version: 2.8.0.0)
+**Current development version:** v2.8.1 (Windows executable version: 2.8.1.0)
 
 ### Video decoding
 
@@ -30,7 +30,9 @@ Upgrades keep your previous settings under **Egyéni**. Choose **Automatikus** t
 
 Right-click the tray icon for settings. The foreground rule skips recognized notification-area panels and their menus. Full-screen, maximized, audio and display rules still apply. The performance window shows a summary first. Expand **Részletes diagnosztika** for all counters.
 
-### Features (v2.8.0)
+### Features (v2.8.1)
+
+In memory mode the incoming frame is prepared before playback. The 4 MiB idle limit applies only to the temporary video scratch buffer. The media cache has a separate budget.
 
 - Open Settings, Online wallpapers and Diagnostics in a single on-demand process using the same executable. Closing the last window lets that process exit after pending work finishes. Playback, the tray icon and the shared media cache stay in the main process.
 - Exchange commands over a local, current-user named pipe. Keep source cooldowns across window sessions. Show player and interface memory separately.

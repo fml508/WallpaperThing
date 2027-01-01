@@ -196,31 +196,7 @@ namespace WallpaperEngine.Views
                         else
                         {
                             VideoLayer.IsVisible = false;
-                            // Prime the next video muted while the outgoing still is visible.
-                            // Playback uses the same HWND player. Memory capture has a temporary decoder.
-                            var prepared = await QueueVideoAsync(async () =>
-                            {
-                                if (!StartVideo(file, audio, decoder, ct)) return (false, (Bitmap?)null);
-                                Bitmap? frame = await CaptureVideoAsync(waitForOutput: true, ct)
-                                    .ConfigureAwait(false);
-                                if (frame != null && !ct.IsCancellationRequested)
-                                {
-                                    try
-                                    {
-                                        if (_player?.State == VLCState.Playing)
-                                            _player.SetPause(true);
-                                    }
-                                    catch
-                                    {
-                                        frame.Dispose();
-                                        throw;
-                                    }
-                                }
-                                // Play() is asynchronous; a hidden output may fail after Play returned true.
-                                bool usable = frame != null || (_player != null && _player.VoutCount > 0 &&
-                                    _player.State is not (VLCState.Error or VLCState.Ended));
-                                return (usable, frame);
-                            });
+                            var prepared = await QueueVideoAsync(() => PrepareIncomingAsync(file, audio, decoder, ct));
                             unowned = prepared.Item2;
                             if (!Current(ct)) return;
                             if (!prepared.Item1)
@@ -262,6 +238,14 @@ namespace WallpaperEngine.Views
                 }
                 else
                 {
+                    // Preserve the outgoing video before allocating the next still.
+                    // On failure keep the visible player running until the image is ready.
+                    if (effect != null && VideoLayer.IsVisible && await FreezeOutgoingAsync(ct))
+                    {
+                        if (!Current(ct)) return;
+                        await QueueVideo(() => { StopForImage(); return true; });
+                    }
+                    if (!Current(ct)) return;
                     var viewport = _screen?.Bounds.Size ?? new PixelSize(1920, 1080);
                     unowned = await Task.Run(() =>
                     {
@@ -280,10 +264,6 @@ namespace WallpaperEngine.Views
                         catch { Interlocked.Increment(ref _decodeErrors); throw; }
                         finally { Interlocked.Decrement(ref _activeDecodes); }
                     }, ct);
-                    if (!Current(ct)) return;
-
-                    if (effect != null && VideoLayer.IsVisible)
-                        await FreezeOutgoingAsync(ct);
                     if (!Current(ct)) return;
 
                     // Stop the previous native player only after preserving its frame.
@@ -363,6 +343,73 @@ namespace WallpaperEngine.Views
             return true;
         }
 
+        private (uint Width, uint Height) FrameBounds()
+        {
+            int height = _snapshotHeight;
+            return ((uint)Math.Clamp(_screen?.Bounds.Width ?? 1920, 1, height * 16 / 9),
+                (uint)Math.Clamp(_screen?.Bounds.Height ?? 1080, 1, height));
+        }
+
+        // Serialized on this monitor's video queue. The outgoing bitmap is already
+        // visible. Finish the temporary decoder before allocating the next player output.
+        private async Task<(bool, Bitmap?)> PrepareIncomingAsync(string file, bool audio,
+            DecodeMode decoder, CancellationToken ct)
+        {
+            Bitmap? frame = null;
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                bool memory = _snapshotMode == SnapshotMode.Memory && _libVlc != null;
+                if (memory)
+                {
+                    StopForImage();
+                    var bounds = FrameBounds();
+                    try
+                    {
+                        var result = await MemoryFrameProvider.CaptureDetailedAsync(_libVlc!, _cache, file,
+                            0, bounds.Width, bounds.Height, ct, fitSource: true).ConfigureAwait(false);
+                        frame = result.Frame;
+                        StorageDiagnostics.IncomingPrepared(frame != null);
+                        if (result.Retried) StorageDiagnostics.Retry(frame != null);
+                        if (frame != null) StorageDiagnostics.MemoryFrame();
+                        else StorageDiagnostics.FailedFrame(result.Failure, $"be · {Path.GetFileName(file)}");
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        StorageDiagnostics.CancelFrame();
+                        throw;
+                    }
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    {
+                        StorageDiagnostics.IncomingPrepared(false);
+                        StorageDiagnostics.FailedFrame(FrameFailure.Unexpected, ex.GetType().Name);
+                    }
+                }
+                ct.ThrowIfCancellationRequested();
+                if (!StartVideo(file, audio, decoder, ct)) return (false, null);
+                if (memory)
+                {
+                    var ready = Stopwatch.StartNew();
+                    while (_player!.VoutCount == 0 || _player.State is not (VLCState.Playing or VLCState.Paused))
+                    {
+                        if (_player.State is VLCState.Error or VLCState.Ended || ready.Elapsed >= VideoReadyTimeout)
+                            return (false, null);
+                        await Task.Delay(25, ct).ConfigureAwait(false);
+                    }
+                }
+                else
+                    frame = await CaptureVideoAsync(waitForOutput: true, ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                if (_player == null || _player.State is VLCState.Error or VLCState.Ended ||
+                    (frame == null && _player.VoutCount == 0)) return (false, null);
+                if (frame != null && _player.State == VLCState.Playing) _player.SetPause(true);
+                var owned = frame;
+                frame = null;
+                return (true, owned);
+            }
+            finally { frame?.Dispose(); }
+        }
+
         // All calls to the native player and disk decoding occur on its background queue.
         private async Task<Bitmap?> CaptureVideoAsync(bool waitForOutput, CancellationToken ct)
         {
@@ -395,12 +442,8 @@ namespace WallpaperEngine.Views
                     await Task.Delay(30, ct).ConfigureAwait(false);
                 }
                 if (waitForOutput) _player.Mute = true;
-                int maxHeight = _snapshotHeight;
-                uint maxW = (uint)Math.Clamp(_screen?.Bounds.Width ?? 1920, 1, maxHeight * 16 / 9);
-                uint maxH = (uint)Math.Clamp(_screen?.Bounds.Height ?? 1080, 1, maxHeight);
-                double scale = Math.Min(1, Math.Min((double)maxW / vw, (double)maxH / vh));
-                uint width = Math.Max(1u, (uint)(vw * scale));
-                uint height = Math.Max(1u, (uint)(vh * scale));
+                var bounds = FrameBounds();
+                var (width, height) = MemoryFrameProvider.Fit(vw, vh, bounds.Width, bounds.Height);
                 if (mode == SnapshotMode.Memory)
                 {
                     if (_playing == null || _libVlc == null) return Miss(FrameFailure.Output);
@@ -640,6 +683,9 @@ namespace WallpaperEngine.Views
             bool PlayMedia(Media media)
             {
                 media.AddOption(VideoDecoder.Option(decoder));
+                // Limit frame-level parallelism for explicit CPU playback and CPU fallback.
+                // Keep hardware and automatic negotiation untouched.
+                if (decoder == DecodeMode.Software) media.AddOption(":avcodec-threads=2");
                 media.AddOption(":input-repeat=65535");
                 if (!audio) media.AddOption(":no-audio");
                 if (file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))

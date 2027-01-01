@@ -9,6 +9,14 @@ namespace WallpaperEngine.Services.Performance;
 public readonly record struct IoTotals(ulong Read, ulong Written);
 public static class StorageDiagnostics
 {
+    private static long _prepared, _prepareMiss;
+    public static long Prepared => Interlocked.Read(ref _prepared);
+    public static long PrepareMiss => Interlocked.Read(ref _prepareMiss);
+    public static void IncomingPrepared(bool ok)
+    {
+        if (ok) Interlocked.Increment(ref _prepared);
+        else Interlocked.Increment(ref _prepareMiss);
+    }
     private static long _pngBytes, _pngCount, _memoryFrames, _failedFrames;
     public static long SnapshotBytes => Interlocked.Read(ref _pngBytes);
     public static long SnapshotCount => Interlocked.Read(ref _pngCount);

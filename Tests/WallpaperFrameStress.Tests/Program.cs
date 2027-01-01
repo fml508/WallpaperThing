@@ -120,6 +120,21 @@ using (var cancel = new CancellationTokenSource())
 }
 if (Get(0,0,0) != null || Get(3841,2160,0) != null) throw new Exception("Invalid dimensions accepted");
 Console.WriteLine("PASS: frame ownership, size guard and cancellation");
+if (MemoryFrameProvider.Fit(3840,2160,1360,768)!=(1360u,765u) ||
+    MemoryFrameProvider.Fit(1080,1920,1920,1080)!=(607u,1080u) ||
+    MemoryFrameProvider.Fit(640,360,1920,1080)!=(640u,360u))
+    throw new Exception("Invalid fitted frame dimensions");
+foreach(var bounds in new[]{(1920u,1080u),(1360u,768u),(642u,359u)})
+{
+    var incoming = MemoryFrameProvider.CaptureDetailedAsync(lib,cache,file,0,bounds.Item1,bounds.Item2,
+        default,fitSource:true).GetAwaiter().GetResult();
+    using var image=incoming.Frame ?? throw new Exception($"Incoming decode: {incoming.Failure}");
+    if (image.PixelSize.Width>bounds.Item1 || image.PixelSize.Height>bounds.Item2 ||
+        MemoryFrameProvider.BufferBytes>MemoryFrameProvider.IdleLimit ||
+        MemoryFrameProvider.ActiveDecoders!=0 || cache.Stats.ActiveLeases!=0)
+        throw new Exception("Incoming bounds or retention error");
+    Console.WriteLine($"PASS: fitted first frame {image.PixelSize}, scratch={MemoryFrameProvider.BufferBytes}");
+}
 var memory = StorageDiagnostics.Memory(process);
 if (memory.WorkingSet<=0 || memory.PrivateCommit<=0 ||
     memory.PrivateWorkingSet>memory.WorkingSet) throw new Exception("Invalid memory counters");
@@ -153,6 +168,8 @@ for (int i = 1; i <= count; i++)
     }
     if (MemoryFrameProvider.ActiveDecoders != 0 || cache.Stats.ActiveLeases != 0)
         throw new Exception("Outstanding decoder or cache lease");
+    if (MemoryFrameProvider.BufferBytes > MemoryFrameProvider.IdleLimit)
+        throw new Exception("Oversized scratch surface retained");
     if (i == 10) baseline = GC.GetTotalMemory(true);
     if (i % 25 == 0 || i == 10 || i == count)
     {

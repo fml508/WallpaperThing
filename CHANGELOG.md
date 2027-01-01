@@ -6,6 +6,11 @@
 
 ## English
 
+### 2.8.1
+- In memory mode, prepare the incoming video frame before starting native playback. Release the temporary decoder before copying its output. Release scratch buffers larger than 4 MiB after capture.
+- Use one decoding thread for frame extraction and request two for software playback. Stop a successfully frozen video before decoding the next still.
+- Fit Online Wallpapers to the monitor work area and request the standard Windows caption. Add frame and window sizing checks.
+
 ### 2.8.0
 - Open Settings, Online wallpapers and Diagnostics in a single on-demand process using the same executable. Closing the last window lets that process exit after pending work finishes. Playback, the tray icon and the shared media cache stay in the main process.
 - Exchange commands over a local, current-user named pipe. Keep source cooldowns across window sessions. Show player and interface memory separately.
@@ -125,6 +130,11 @@
 ---
 
 ## Magyar
+
+### 2.8.1
+- Memória módban a következő videó átmeneti képkockája a natív lejátszás indítása előtt készül el. A segédlejátszó még a másolás előtt felszabadul. A 4 MiB-nál nagyobb átmeneti puffer a képkockakérés végén felszabadul.
+- A képkockák kinyeréséhez egy, a szoftveres lejátszáshoz két dekódolószálat kérünk. Sikeres képkockamentés után a videó még a következő állókép dekódolása előtt leáll.
+- Az Online hátterek ablak a monitor munkaterületéhez igazodik, szabványos Windows-címsorral. Új tesztek ellenőrzik a képkockák és az ablak méretezését.
 
 ### 2.8.0
 - A beállítások, az online hátterek és a diagnosztika közös, igény szerint induló folyamatban nyílnak meg ugyanabból az EXE-ből. Az utolsó ablak bezárása és a folyamatban lévő műveletek lezárása után ez a folyamat kilép. A lejátszás, a tálcaikon és a médiagyorsítótár a főfolyamatban marad.

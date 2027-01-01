@@ -103,7 +103,8 @@ internal sealed class PlayerMetrics(MediaRamCache cache) : IDisposable
                 $"Elemei: {c.Entries} | Találat: {c.Hits}, hiány: {c.Misses} ({hit:F1}%) | Előtöltve: {_cache.Preloaded}\n" +
                 $"Cache-be olvasva: {MiB(c.DiskBytes):F1} MiB | Közvetlen megnyitások: {c.Bypasses}";
         }
-        data.SnapshotText=$"Memóriából kinyert képkockák: {StorageDiagnostics.MemoryFrames}\n"+
+        data.SnapshotText=$"Indítás előtt előkészített videóképek: {StorageDiagnostics.Prepared} • Sikertelen: {StorageDiagnostics.PrepareMiss}\n"+
+            $"Memóriából kinyert képkockák: {StorageDiagnostics.MemoryFrames}\n"+
             $"Kompatibilitási PNG-k: {StorageDiagnostics.SnapshotCount} ({MiB(StorageDiagnostics.SnapshotBytes):F1} MiB sikeresen beolvasott PNG)\n"+
             $"Újrapróbálva: {StorageDiagnostics.Retried}   •   Ebből sikeres: {StorageDiagnostics.Recovered}   •   Megszakítva: {StorageDiagnostics.Cancelled}\n"+
             $"Sikertelen képkockakérések: {StorageDiagnostics.FailedFrames}\n"+

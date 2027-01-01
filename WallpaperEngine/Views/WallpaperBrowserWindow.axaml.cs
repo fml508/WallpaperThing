@@ -37,6 +37,32 @@ public partial class WallpaperBrowserWindow : Window
         InitializeComponent();
     }
 
+    // Window dimensions are logical units, screen work areas include pixel offsets.
+    // Leave room for non-client borders, caption and taskbars on any monitor.
+    internal static (double W, double H) FitBrowser(PixelRect work, double scale)
+    {
+        if (scale <= 0 || !double.IsFinite(scale)) scale = 1;
+        return (Math.Clamp(Math.Floor(work.Width / scale) - 48, 1, 1120),
+                Math.Clamp(Math.Floor(work.Height / scale) - 80, 1, 750));
+    }
+
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen == null || WindowState != Avalonia.Controls.WindowState.Normal) return;
+        var area = screen.WorkingArea;
+        if (area.Width <= 0 || area.Height <= 0) return;
+        var scale = screen.Scaling;
+        var (width, height) = FitBrowser(area, scale);
+        MinWidth = Math.Min(MinWidth, width);
+        MinHeight = Math.Min(MinHeight, height);
+        Width = width;
+        Height = height;
+        Position = new PixelPoint(area.X + Math.Max(0, (area.Width - (int)((width + 16) * scale)) / 2),
+                                  area.Y + Math.Max(0, (area.Height - (int)((height + 48) * scale)) / 2));
+    }
+
     internal WallpaperBrowserWindow(PanelClient main) : this()
     {
         _main = main;

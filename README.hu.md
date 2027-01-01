@@ -7,7 +7,7 @@
 
 A program képeket és videókat állít be asztali háttérként, és a megadott időközönként váltogatja őket. Többplatformos fejlesztőeszközökkel készült, de jelenleg **kizárólag Windowson** fut.
 
-**Jelenlegi fejlesztési verzió:** v2.8.0 (Windows EXE-verzió: 2.8.0.0)
+**Jelenlegi fejlesztési verzió:** v2.8.1 (Windows EXE-verzió: 2.8.1.0)
 
 ### Videódekódolás
 
@@ -31,7 +31,9 @@ Frissítéskor a korábbi beállítások az **Egyéni** profilban maradnak meg. 
 
 A beállításokhoz kattints jobb gombbal a tálcaikonra. Az előtérszabály kihagyja a felismert értesítési paneleket és menüiket. A teljes képernyőre, a nagy méretű ablakokra, a hangra és a kijelzőre vonatkozó szabályok továbbra is működnek. A teljesítményablakban először összefoglalót látsz. Az összes számlálót a **Részletes diagnosztika** alatt találod.
 
-### Funkciók (v2.8.0)
+### Funkciók (v2.8.1)
+
+Memória módban a bejövő képkocka a lejátszás előtt készül el. A 4 MiB-os nyugalmi korlát csak a képkockák átmeneti pufferére vonatkozik. A médiagyorsítótár külön keretet használ.
 
 - A beállítások, az online hátterek és a diagnosztika közös, igény szerint induló folyamatban nyílnak meg ugyanabból az EXE-ből. Az utolsó ablak bezárása és a folyamatban lévő műveletek lezárása után ez a folyamat kilép. A lejátszás, a tálcaikon és a médiagyorsítótár a főfolyamatban marad.
 - A két folyamat az aktuális felhasználóra korlátozott helyi csatornán kommunikál. Az online források várakozási ideje újranyitáskor is érvényes. A diagnosztika külön jelzi a lejátszó és a felület memóriahasználatát.

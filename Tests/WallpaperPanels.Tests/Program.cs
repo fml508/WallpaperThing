@@ -48,6 +48,15 @@ internal static class Program
         var settings=life.Windows.OfType<SettingsWindow>().Single();
         var perf=life.Windows.OfType<PerformanceWindow>().Single();
         var browser=life.Windows.OfType<WallpaperBrowserWindow>().Single();
+        Check(browser.SystemDecorations==SystemDecorations.Full && browser.CanResize &&
+              !browser.ExtendClientAreaToDecorationsHint, "native browser caption enabled");
+        foreach(double scale in new[] {1.0,1.25,1.5,2.0})
+        {
+            var area=new PixelRect(-1360,0,1360,728);
+            var (width,height)=WallpaperBrowserWindow.FitBrowser(area,scale);
+            Check((width+16)*scale<=area.Width && (height+48)*scale<=area.Height,
+                  $"browser fits work area at {scale}");
+        }
         Check(settings.FindControl<ComboBox>("DecoderBox")!.SelectedIndex==1,"received hardware preference");
         settings.FindControl<ComboBox>("DecoderBox")!.SelectedIndex=2;
         settings.FindControl<Button>("SaveSettings")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

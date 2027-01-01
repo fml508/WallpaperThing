@@ -3,7 +3,9 @@
         xmlns:vm="using:WallpaperEngine.ViewModels"
         x:Class="WallpaperEngine.Views.WallpaperBrowserWindow"
         Title="WallpaperThing – Online hátterek"
-        Width="1120" Height="750" MinWidth="780" MinHeight="480"
+        Width="1120" Height="750" MinWidth="720" MinHeight="420"
+        SystemDecorations="Full" CanResize="True" ShowInTaskbar="True"
+        ExtendClientAreaToDecorationsHint="False"
         WindowStartupLocation="CenterScreen">
     <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20" RowSpacing="12">
         <StackPanel Spacing="6">
@@ -14,11 +16,13 @@
                 <Button Grid.Column="2" Name="SearchButton" Content="Keresés" Click="Search_Click"/>
             </Grid>
             <Expander Header="Források és felhasználási feltételek" IsExpanded="False">
+                <ScrollViewer MaxHeight="135">
                 <StackPanel Spacing="6">
                     <TextBlock Text="A bekapcsolt források kereshetők. DesktopHut alapból kikapcsolt; a felhasználási feltételek tisztázása után engedélyezhető."
                                TextWrapping="Wrap" FontSize="12" Opacity="0.8"/>
                     <StackPanel Name="SourceSettingsPanel" Spacing="5"/>
                 </StackPanel>
+                </ScrollViewer>
             </Expander>
         </StackPanel>
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
