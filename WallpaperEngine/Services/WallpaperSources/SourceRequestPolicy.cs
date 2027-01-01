@@ -29,6 +29,27 @@ public sealed class SourceRequestPolicy
         public DateTimeOffset RetryUntil;
     }
 
+    internal sealed record Entry(string Provider, long? Last, TimeSpan Spacing, TimeSpan Penalty,
+        bool Forbidden, DateTimeOffset RetryUntil);
+    internal Action? Restricted { get; set; }
+    internal Entry[] Export()
+    {
+        var result=new System.Collections.Generic.List<Entry>();
+        foreach(var pair in _states)
+        {
+            var s=pair.Value;
+            lock(s.Sync) result.Add(new(pair.Key,s.LastStart,s.LastInterval,s.Penalty,s.Forbidden,s.RetryUntil));
+        }
+        return result.ToArray();
+    }
+    internal void Restore(Entry[]? entries)
+    {
+        if(entries==null) return;
+        foreach(var item in entries)
+            _states.TryAdd(item.Provider,new State { LastStart=item.Last, LastInterval=item.Spacing,
+                Penalty=item.Penalty, Forbidden=item.Forbidden, RetryUntil=item.RetryUntil });
+    }
+
     public SourceRequestPolicy(TimeSpan? interval = null, TimeProvider? clock = null, TimeSpan? thumbnailInterval = null)
     {
         _interval = interval ?? TimeSpan.FromSeconds(1);
@@ -70,8 +91,11 @@ public sealed class SourceRequestPolicy
                     await Task.Delay(delay, _clock, ct).ConfigureAwait(false);
             }
             ct.ThrowIfCancellationRequested();
-            state.LastStart = _clock.GetTimestamp();
-            state.LastInterval = interval;
+            lock(state.Sync)
+            {
+                state.LastStart = _clock.GetTimestamp();
+                state.LastInterval = interval;
+            }
             var response = await send(ct).ConfigureAwait(false);
             if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
             {
@@ -101,6 +125,7 @@ public sealed class SourceRequestPolicy
                 }
                 var code = response.StatusCode;
                 response.Dispose();
+                Restricted?.Invoke();
                 throw new HttpRequestException(GetBlockMessage(provider) ?? $"HTTP {(int)code}", null, code);
             }
             return response;

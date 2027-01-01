@@ -66,7 +66,7 @@ namespace WallpaperEngine.Services
             if (hWnd == IntPtr.Zero || !IsWindowVisible(hWnd) || IsIconic(hWnd)) return false;
 
             GetWindowThreadProcessId(hWnd, out uint pid);
-            if (pid == Environment.ProcessId) return false;
+            if (pid == Environment.ProcessId || (pid!=0 && pid==Panels.PanelHost.PanelPid)) return false;
 
             // DWMWA_CLOAKED: lathatatlan UWP vagy masik virtualis asztalon levo ablak
             if (DwmGetWindowAttribute(hWnd, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return false;
@@ -79,7 +79,7 @@ namespace WallpaperEngine.Services
             if (root != IntPtr.Zero && root != hWnd)
             {
                 GetWindowThreadProcessId(root, out uint ownerPid);
-                if (ownerPid == Environment.ProcessId) return false;
+                if (ownerPid == Environment.ProcessId || (ownerPid!=0 && ownerPid==Panels.PanelHost.PanelPid)) return false;
             }
             if (ForegroundRules.Ignore(name, owner, false)) return false;
             if (!ForegroundRules.NeedsShellCheck(name)) return true;

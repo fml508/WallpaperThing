@@ -15,12 +15,13 @@ using Avalonia.Interactivity;
 using WallpaperEngine.Models.WallpaperSources;
 using WallpaperEngine.Services.WallpaperSources;
 using WallpaperEngine.ViewModels;
+using WallpaperEngine.Services.Panels;
 
 namespace WallpaperEngine.Views;
 
 public partial class WallpaperBrowserWindow : Window
 {
-    private readonly MainWindowViewModel? _main;
+    private readonly PanelClient? _main;
     private WallpaperBrowserViewModel? _browser;
     private CancellationTokenSource? _operation;
     private TaskCompletionSource? _operationDone;
@@ -36,7 +37,7 @@ public partial class WallpaperBrowserWindow : Window
         InitializeComponent();
     }
 
-    public WallpaperBrowserWindow(MainWindowViewModel main) : this()
+    internal WallpaperBrowserWindow(PanelClient main) : this()
     {
         _main = main;
         var http = new WallpaperHttpClient();
@@ -72,6 +73,14 @@ public partial class WallpaperBrowserWindow : Window
             UpdateControls();
             WakePreviews();
         };
+    }
+
+    internal Task PendingOperation => _operationDone?.Task ?? Task.CompletedTask;
+    internal void FolderChanged()
+    {
+        if (_main==null || _closed) return;
+        FolderText.Text=_main.Settings.FolderPath;
+        UpdateControls();
     }
 
     private void BuildSourceSettings()

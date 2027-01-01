@@ -16,6 +16,12 @@ namespace WallpaperEngine
         [STAThread]
         public static void Main(string[] args)
         {
+            if (args.Length>0 && args[0]=="--wallpaper-ui")
+            {
+                Configure(AppBuilder.Configure<WallpaperEngine.Services.Panels.PanelApp>())
+                    .StartWithClassicDesktopLifetime(args);
+                return;
+            }
             using var mutex = new System.Threading.Mutex(true, "WallpaperThing.SingleInstance", out bool first);
             if (!first) return;
 
@@ -80,7 +86,9 @@ namespace WallpaperEngine
 
         // Avalonia configuration, don't remove; also used by visual designer.
         public static AppBuilder BuildAvaloniaApp()
-            => AppBuilder.Configure<App>()
+            => Configure(AppBuilder.Configure<App>());
+
+        private static AppBuilder Configure(AppBuilder builder) => builder
                 .UsePlatformDetect()
                 .With(new Win32PlatformOptions
                 {

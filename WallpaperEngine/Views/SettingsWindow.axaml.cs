@@ -11,6 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using WallpaperEngine.Services;
 using WallpaperEngine.ViewModels;
+using WallpaperEngine.Services.Panels;
 
 namespace WallpaperEngine.Views
 {
@@ -45,7 +46,7 @@ namespace WallpaperEngine.Views
                 };
         }
 
-        private readonly MainWindowViewModel? _mainVm;
+        private readonly PanelClient? _mainVm;
         private static readonly int[] SnapshotHeights = {480,720,1080,1440,2160};
         private CancellationTokenSource? _advice;
         private bool _saving, _closed;
@@ -59,7 +60,7 @@ namespace WallpaperEngine.Views
                 AutoStartCheckBox.IsChecked = AutoStart.IsEnabled();
         }
 
-        public SettingsWindow(MainWindowViewModel mainVm) : this()
+        internal SettingsWindow(PanelClient mainVm) : this()
         {
             _mainVm = mainVm;
             LoadForm(mainVm.Settings, mainVm.SystemInfo);
@@ -78,7 +79,7 @@ namespace WallpaperEngine.Views
         internal void LoadForm(AppSettings settings, Machine machine)
         {
             _machine = machine;
-            if (settings.FirstRun) Welcome.Text = "Üdv a WallpaperThingben!";
+            if (settings.FirstRun || _mainVm?.FirstRun==true) Welcome.Text = "Üdv a WallpaperThingben!";
             PathTextBox.Text = settings.FolderPath;
             IntervalNumeric.Value = settings.IntervalSeconds;
             ShuffleCheckBox.IsChecked = settings.Shuffle;
@@ -242,7 +243,7 @@ namespace WallpaperEngine.Views
                 _folderAdvice = a;
                 FolderStatus.Text = a.MediaCount == 0 ? "Ebben a mappában még nincs támogatott kép vagy videó. Válassz másikat, vagy később tölts le hátteret." :
                     $"{a.MediaCount} háttér • {a.MediaBytes/1048576d:N1} MiB";
-                CacheAdviceText.Text = $"A mappához javasolt keret: {a.RecommendedMiB} MiB. Jelenleg érvényes: {(_mainVm?.MediaCache.Stats.LimitBytes ?? 0)/1048576} MiB.";
+                CacheAdviceText.Text = $"A mappához javasolt keret: {a.RecommendedMiB} MiB. Jelenleg érvényes: {(_mainVm?.Limit ?? 0)/1048576} MiB.";
                 UpdateCacheControls();
             }
             catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException)
@@ -342,16 +343,14 @@ namespace WallpaperEngine.Views
                     draft.OnAudio = (PlaybackAction)AudioBox.SelectedIndex;
                     draft.OnDisplayOff = DisplayActions[System.Math.Max(0, DisplayBox.SelectedIndex)];
                     draft.FullscreenAllMonitors = FullscreenAllCheckBox.IsChecked == true;
-                    if (!draft.Save())
+                    if (!await _mainVm.Save(draft, AutoStartCheckBox.IsChecked == true))
                     {
                         ErrorText.Text = "Nem sikerült menteni. A korábbi beállítások maradtak érvényben.";
                         ErrorText.IsVisible = true;
                         return;
                     }
-                    _mainVm.ApplySavedSettings(_machine, draft);
+                    if (_closed) return;
                 }
-                if (System.OperatingSystem.IsWindows())
-                    AutoStart.Set(AutoStartCheckBox.IsChecked == true);
                 Close();
             }
             finally

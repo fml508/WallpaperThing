@@ -6,6 +6,11 @@
 
 ## English
 
+### 2.8.0
+- Open Settings, Online wallpapers and Diagnostics in a single on-demand process using the same executable. Closing the last window lets that process exit after pending work finishes. Playback, the tray icon and the shared media cache stay in the main process.
+- Exchange commands over a local, current-user named pipe. Keep source cooldowns across window sessions. Show player and interface memory separately.
+- Add a two-process window lifecycle test.
+
 ### 2.7.1
 - Choose automatic, GPU-preferred (D3D11VA then DXVA2), or software playback. The main player can retry in software on a playback error. Transition capture remains separate.
 - Read cached video into the VLC destination buffer. Show VLC hardware reports, software retries and available Windows GPU counters in detailed diagnostics.
@@ -120,6 +125,11 @@
 ---
 
 ## Magyar
+
+### 2.8.0
+- A beállítások, az online hátterek és a diagnosztika közös, igény szerint induló folyamatban nyílnak meg ugyanabból az EXE-ből. Az utolsó ablak bezárása és a folyamatban lévő műveletek lezárása után ez a folyamat kilép. A lejátszás, a tálcaikon és a médiagyorsítótár a főfolyamatban marad.
+- A két folyamat az aktuális felhasználóra korlátozott helyi csatornán kommunikál. Az online források várakozási ideje újranyitáskor is érvényes. A diagnosztika külön jelzi a lejátszó és a felület memóriahasználatát.
+- Új teszt ellenőrzi két folyamatban az ablakok megnyitását és bezárását.
 
 ### 2.7.1
 - A videólejátszás automatikus, GPU-t előnyben részesítő (D3D11VA, majd DXVA2) vagy szoftveres lehet. Lejátszási hiba esetén a fő lejátszó szoftveresen is újrapróbálkozhat. Az átmeneti képkockák külön készülnek.
