@@ -11,6 +11,8 @@ namespace WallpaperEngine.Services
     public enum DecodeMode { Automatic, Hardware, Software }
     public enum PlaybackAction { Run, Mute, Pause, Stop, StopAndClear }
 
+    public sealed record ApplicationRule(string Exe, PlaybackAction Action, bool HalfCache, bool Enabled = true);
+
     public class AppSettings
     {
         public string FolderPath { get; set; } =
@@ -49,6 +51,26 @@ namespace WallpaperEngine.Services
         public PlaybackAction OnDisplayOff { get; set; } = PlaybackAction.StopAndClear;
         public bool FullscreenAllMonitors { get; set; }
 
+        public bool EnglishUI { get; set; }
+        public int UiTheme { get; set; }
+        public bool? AdaptiveEnabled { get; set; }
+        public ApplicationRule[] Rules { get; set; } = Array.Empty<ApplicationRule>();
+        internal bool Adaptive => AdaptiveEnabled ?? Profile == PerformanceProfile.Automatic;
+
+        internal static bool ValidRule(ApplicationRule? rule) =>
+            rule != null && rule.Exe is { Length: > 4 and <= 200 } name &&
+            name == name.Trim() && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+            name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && Enum.IsDefined(rule.Action);
+
+        internal bool ValidRules()
+        {
+            if (Rules == null || Rules.Length > 64) return false;
+            var seen = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var rule in Rules)
+                if (!ValidRule(rule) || !seen.Add(rule.Exe)) return false;
+            return true;
+        }
+
         private static string FilePath => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "WallpaperThing", "settings.json");
@@ -58,6 +80,7 @@ namespace WallpaperEngine.Services
             using var document = JsonDocument.Parse(json);
             var settings = document.RootElement.Deserialize<AppSettings>();
             if (settings == null) return null;
+            if (!settings.ValidRules()) settings.Rules = Array.Empty<ApplicationRule>();
             // Old Stop was always destructive. Keep this for games/display sleep.
             // Short foreground and maximized-window stops inherit the new grace period.
             if (!document.RootElement.TryGetProperty(nameof(Retention), out _))
@@ -108,7 +131,12 @@ namespace WallpaperEngine.Services
             return new AppSettings();
         }
 
-        public AppSettings CopyForEditing() => (AppSettings)MemberwiseClone();
+        public AppSettings CopyForEditing()
+        {
+            var copy = (AppSettings)MemberwiseClone();
+            copy.Rules = (ApplicationRule[])Rules.Clone();
+            return copy;
+        }
 
         public bool Save()
         {

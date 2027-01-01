@@ -147,7 +147,7 @@ public sealed class MediaRamCache
     {
         lock (_gate)
         {
-            if (_stop.Stopped || _pressure || _limit == 0 || _plan == null || files.Length == 0) return;
+            if (_suspendPreload || _stop.Stopped || _pressure || _limit == 0 || _plan == null || files.Length == 0) return;
             _pending = null;
             List<(string, int)>? next = null;
             for (int i = 0; i < Math.Min(count, files.Length); i++)
@@ -184,13 +184,33 @@ public sealed class MediaRamCache
         }
     }
 
+    private long _configured;
+    private int _percent = 100;
+    private bool _suspendPreload;
+    internal long ConfiguredBytes { get { lock (_gate) return _configured; } }
+    internal void Adjust(int percent, bool suspend)
+    {
+        lock (_gate)
+        {
+            percent = Math.Clamp(percent, 25, 100);
+            if (_percent == percent && _suspendPreload == suspend) return;
+            _percent = percent;
+            _suspendPreload = suspend;
+            // Keep the original file selection so restoring the budget needs no directory scan.
+            _limit = _configured * percent / 100;
+            Invalidate();
+            EvictUntil(0);
+        }
+    }
+
     public void Configure(bool enabled, int limitMiB)
     {
         lock (_gate)
         {
             long limit = enabled && limitMiB > 0 ? CacheSizeAdvisor.ClampLimit(limitMiB)*CacheSizeAdvisor.MiB : 0;
-            if (limit == _limit) return;
-            _limit = limit; _plan = null; Invalidate();
+            if (limit == _configured) return;
+            _configured = limit;
+            _limit = limit * _percent / 100; _plan = null; Invalidate();
             if (_limit == 0)
                 foreach (var entry in _entries.Values.ToArray()) Retire(entry);
             EvictUntil(0);

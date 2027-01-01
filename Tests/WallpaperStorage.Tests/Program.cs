@@ -31,6 +31,10 @@ try
     File.WriteAllBytes(a,new byte[]{9,8,7});
     using(var changed=cache.TryOpen(a,CancellationToken.None)!)
         Check(changed.ReadByte()==9 && cache.Stats.ResidentBytes==7,"changed file invalidates old entry while lease active");
+    cache.Adjust(50,true);
+    Check(cache.Stats.LimitBytes==64*MiB && cache.ConfiguredBytes==128*MiB,"temporary cap preserves configured budget");
+    cache.Adjust(100,false);
+    Check(cache.Stats.LimitBytes==128*MiB,"restore configured budget");
     Check(first.ReadByte()==2,"retired lease remains valid");
     cache.Clear();
     Check(cache.Stats.Entries==0 && cache.Stats.ResidentBytes==4,"clear retires active entries without freeing leased bytes");

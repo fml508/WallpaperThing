@@ -123,7 +123,7 @@ namespace WallpaperEngine.ViewModels
         {
             if (_shuttingDown || _rebuilding) return;
             VideoDecoder.Requested = Settings.VideoDecoderMode;
-            long priorLimit = MediaCache.Stats.LimitBytes;
+            long priorLimit = MediaCache.ConfiguredBytes;
             MediaCache.Configure(Settings.MediaCacheEnabled, Settings.MediaCacheLimitMiB);
             if (Settings.VideoSnapshotMode != SnapshotMode.Memory) MemoryFrameProvider.Trim(true);
             bool changed = _folder != Settings.FolderPath;
@@ -142,7 +142,7 @@ namespace WallpaperEngine.ViewModels
             _stateTimer.Start();
             ApplyState();
 
-            if (priorLimit != MediaCache.Stats.LimitBytes || _files.Length == 0 || _shuffled != Settings.Shuffle || _scanning)
+            if (priorLimit != MediaCache.ConfiguredBytes || _files.Length == 0 || _shuffled != Settings.Shuffle || _scanning)
                 _ = ReloadAsync(restart: _files.Length == 0);
             else Show(_shown, force: true);
         }
@@ -160,7 +160,7 @@ namespace WallpaperEngine.ViewModels
                 string file = _files[(start + offset) % _files.Length];
 
                 // Csak az elso ablak kap hangot, kulonben tobb monitoron visszhangozna
-                _windows[i].ConfigureStorage(Settings.VideoSnapshotMode, Settings.SnapshotMaxHeight);
+                _windows[i].ConfigureStorage(Settings.VideoSnapshotMode, _economy ? Math.Min(720, Settings.SnapshotMaxHeight) : Settings.SnapshotMaxHeight);
                 if (force || !_windows[i].SlideshowBlocked)
                     _windows[i].ShowMedia(file, options, i == 0 && !Settings.Muted, Settings.VideoDecoderMode);
             }
@@ -169,6 +169,28 @@ namespace WallpaperEngine.ViewModels
         }
 
         // A teljes kepernyos es eloterben levo programok szabalyai, monitoronkent
+        private LoadMonitor? _load;
+        private ApplicationRule? _currentRule;
+        private int _currentPercent = 100;
+        private bool _gameHint;
+        internal string RuleStatus
+        {
+            get
+            {
+                if(Settings.EnglishUI)
+                {
+                    var current = _currentRule is { } match ? $"{match.Exe} • {match.Action}" :
+                        _gameHint ? "Fullscreen Direct3D hint" : "General rules";
+                    return $"{current} • Budget: {_currentPercent}% • " +
+                        (_load==null ? "Monitoring off" : _economy ? "Preload paused, transition frames up to 720p" : "Normal load");
+                }
+                string source = _currentRule is { } rule ? $"{rule.Exe} • {ActionLabel(rule.Action)} a fókuszváltásig" :
+                    _gameHint ? "Windows teljes képernyős Direct3D-jelzés" : "Általános szabályok";
+                return $"{source} • Keret: {_currentPercent}%\n" + (_load?.Status ?? "Automatikus terhelésfigyelés kikapcsolva") +
+                    (_economy ? "\nElőtöltés szünetel, videós átmenetek legfeljebb 720p." : "");
+            }
+        }
+        private bool _economy;
         private void ApplyState()
         {
             if (_shuttingDown || _rebuilding || !OperatingSystem.IsWindows()) return;
@@ -186,11 +208,19 @@ namespace WallpaperEngine.ViewModels
 
             bool displayOff = DisplayState.IsOff;
             bool screenStopped = displayOff && Settings.OnDisplayOff == PlaybackAction.StopAndClear;
-            bool foreground = !screenStopped && Settings.OnForeground != PlaybackAction.Run &&
-                ForegroundMonitor.IsProgramInForeground();
+            string? exe = null;
+            var active = screenStopped || (Settings.Rules.Length == 0 && Settings.OnForeground == PlaybackAction.Run && Settings.OnFullscreen == PlaybackAction.Run) ? IntPtr.Zero : ForegroundMonitor.Active(out exe, Settings.Rules.Length > 0);
+            bool foreground = active != IntPtr.Zero;
+            ApplicationRule? rule = null;
+            if (exe != null)
+                foreach (var candidate in Settings.Rules)
+                    if (candidate.Enabled && string.Equals(candidate.Exe,exe,StringComparison.OrdinalIgnoreCase))
+                    { rule = candidate; break; }
+            var game = rule == null && !screenStopped && Settings.OnFullscreen != PlaybackAction.Run &&
+                ForegroundMonitor.Direct3DHint(active) ? active : IntPtr.Zero;
             if (!screenStopped && (Settings.OnMaximized != PlaybackAction.Run ||
                                    Settings.OnFullscreen != PlaybackAction.Run))
-                ForegroundMonitor.ScanAll(_screens, _scans);
+                ForegroundMonitor.ScanAll(_screens, _scans, rule == null ? IntPtr.Zero : active, game);
             else Array.Clear(_scans);
             bool anyMaximized = false, anyFullscreen = false;
             if (Settings.FullscreenAllMonitors)
@@ -207,17 +237,10 @@ namespace WallpaperEngine.ViewModels
             bool hard = false;
             for (int i = 0; i < _windows.Count; i++)
             {
-                var action = IsPaused ? PlaybackAction.Pause : PlaybackAction.Run;
-                void Require(bool condition, PlaybackAction wanted)
-                {
-                    if (condition && wanted > action) action = wanted;
-                }
-
-                Require(foreground, Settings.OnForeground);
-                Require(Settings.FullscreenAllMonitors ? anyMaximized : _scans[i].Maximized, Settings.OnMaximized);
-                Require(Settings.FullscreenAllMonitors ? anyFullscreen : _scans[i].Fullscreen, Settings.OnFullscreen);
-                Require(sound, Settings.OnAudio);
-                Require(displayOff, Settings.OnDisplayOff);
+                var action = AdaptivePolicy.Resolve(Settings, rule, foreground,
+                    Settings.FullscreenAllMonitors ? anyMaximized : _scans[i].Maximized,
+                    Settings.FullscreenAllMonitors ? anyFullscreen : _scans[i].Fullscreen,
+                    sound, displayOff, IsPaused);
 
                 _actions[i] = action;
                 allStopped &= action >= PlaybackAction.Stop;
@@ -226,6 +249,14 @@ namespace WallpaperEngine.ViewModels
 
             // Resolve the shared cache before any window starts its next load.
             long now = Environment.TickCount64;
+            if (Settings.Adaptive) (_load ??= new LoadMonitor()).Sample(now, allStopped);
+            else { _load?.Dispose(); _load = null; }
+            _economy = _load?.Policy.Conserve == true;
+            int percent = Math.Min(rule?.HalfCache == true ? 50 : 100, _load?.Policy.Percent ?? 100);
+            MediaCache.Adjust(percent, _economy);
+            _currentRule = rule;
+            _currentPercent = percent;
+            _gameHint = game != IntPtr.Zero;
             MediaCache.UpdatePlayback(allStopped, hard, Settings.Retention, now);
             for (int i = 0; i < _windows.Count; i++)
                 _windows[i].Apply(_actions[i]);
@@ -256,6 +287,13 @@ namespace WallpaperEngine.ViewModels
                 MemoryFrameProvider.Trim(MediaCache.TrimForPressure());
             }
         }
+
+        private static string ActionLabel(PlaybackAction action) => action switch
+        {
+            PlaybackAction.Mute => "Némítás", PlaybackAction.Pause => "Szünet",
+            PlaybackAction.Stop => "Leállítás", PlaybackAction.StopAndClear => "Leállítás és ürítés",
+            _ => "Fut tovább"
+        };
 
         public void TogglePause()
         {
@@ -298,6 +336,7 @@ namespace WallpaperEngine.ViewModels
         {
             if (_shuttingDown) return;
             _shuttingDown = true;
+            _load?.Dispose();
             _timer.Stop();
             _screenTimer.Stop();
             _stateTimer.Stop();
@@ -371,7 +410,7 @@ namespace WallpaperEngine.ViewModels
 
         public async Task<bool> ShowDownloadedWallpaperAsync(string path)
         {
-            if (_shuttingDown || _rebuilding || _windows.Count == 0 || !IsInMediaFolder(path) || !IsVideo(path)) return false;
+            if (_shuttingDown || _rebuilding || _windows.Count == 0 || !IsInMediaFolder(path) || !IsSupportedMedia(path)) return false;
             if (_scanning || !Array.Exists(_files, f => string.Equals(f, path, StringComparison.OrdinalIgnoreCase)))
                 await RefreshMediaLibraryAsync();
             if (_shuttingDown || _rebuilding || _windows.Count == 0 || !IsInMediaFolder(path)) return false;
@@ -426,7 +465,7 @@ namespace WallpaperEngine.ViewModels
             try
             {
                 string[] files;
-                long budget = MediaCache.Stats.LimitBytes;
+                long budget = MediaCache.ConfiguredBytes;
                 bool sizeOnStart = _initialBudget && Settings.Profile == PerformanceProfile.Automatic
                     && Settings.MediaCacheEnabled && Settings.MediaCacheAuto;
                 HashSet<string>? plan = null;

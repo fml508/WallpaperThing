@@ -10,6 +10,7 @@
                       IsVisible="True">
                 <TrayIcon.Menu>
                     <NativeMenu>
+                        <NativeMenuItem Header="WallpaperThing" Click="Home_Clicked"/>
                         <NativeMenuItem Header="Következő háttér" Click="Next_Clicked"/>
                         <NativeMenuItem Header="Szüneteltetés" ToggleType="CheckBox" Click="Pause_Clicked"/>
                         <NativeMenuItem Header="Online hátterek" Click="WallpaperBrowser_Clicked"/>

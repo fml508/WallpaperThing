@@ -1,9 +1,7 @@
-<Window xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="WallpaperEngine.Views.SettingsWindow"
-        Title="WallpaperThing – Beállítások" Width="560" Height="700" MinWidth="380" MinHeight="360"
-        WindowStartupLocation="CenterScreen">
-    <Window.Styles>
+        x:Class="WallpaperEngine.Views.SettingsWindow">
+    <UserControl.Styles>
         <Style Selector="TextBlock.note">
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Opacity" Value="0.8"/>
@@ -13,155 +11,195 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="17"/>
         </Style>
-    </Window.Styles>
+    </UserControl.Styles>
     <Grid RowDefinitions="*,Auto">
     <ScrollViewer Name="SettingsScroll">
     <StackPanel Margin="22,18,22,18" Spacing="10">
-        <TextBlock Name="Welcome" Text="Háttér beállítása" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
-        <TextBlock Classes="note" Text="Válaszd ki a képeket és videókat tartalmazó mappát. Az Automatikus mód minden indításkor a gépedhez választ profilt."/>
-        <TextBlock Text="Háttérképek mappája" FontWeight="Bold"/>
+        <StackPanel Name="General" Spacing="10">
+        <TextBlock Text="Megjelenés / Appearance" Classes="section"/>
+        <ComboBox Name="LanguageChoice" HorizontalAlignment="Stretch" AutomationProperties.Name="Nyelv / Language">
+            <ComboBoxItem Content="Magyar"/><ComboBoxItem Content="English"/>
+        </ComboBox>
+        <ComboBox Name="ThemeChoice" HorizontalAlignment="Stretch" AutomationProperties.Name="Téma / Theme">
+            <ComboBoxItem Content="Rendszer / System"/><ComboBoxItem Content="Világos / Light"/><ComboBoxItem Content="Sötét / Dark"/>
+        </ComboBox>
+        <TextBlock Name="Welcome" Text="{DynamicResource WT2}" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Classes="note" Text="{DynamicResource WT3}"/>
+        <TextBlock Text="{DynamicResource WT4}" FontWeight="Bold"/>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBox Name="PathTextBox" Watermark="Válassz egy mappát" AutomationProperties.Name="Háttérképek mappája"/>
-            <Button Grid.Column="1" Content="Tallózás..." Click="BrowseButton_Click"/>
+            <TextBox Name="PathTextBox" Watermark="{DynamicResource WT5}" AutomationProperties.Name="{DynamicResource WT4}"/>
+            <Button Grid.Column="1" Content="{DynamicResource WT6}" Click="BrowseButton_Click"/>
         </Grid>
-        <TextBlock Name="FolderStatus" Classes="note" Text="Mappa ellenőrzése…"/>
+        <TextBlock Name="FolderStatus" Classes="note" Text="{DynamicResource WT7}"/>
         <Border Background="#107E77CD" CornerRadius="10" Padding="15">
             <StackPanel Spacing="8">
-                <TextBlock Classes="section" Text="Teljesítményprofil"/>
-                <ComboBox Name="ProfileBox" AutomationProperties.Name="Teljesítményprofil" HorizontalAlignment="Stretch"/>
+                <TextBlock Classes="section" Text="{DynamicResource WT8}"/>
+                <ComboBox Name="ProfileBox" AutomationProperties.Name="{DynamicResource WT8}" HorizontalAlignment="Stretch"/>
                 <TextBlock Name="ProfileInfo" TextWrapping="Wrap"/>
                 <Separator/>
                 <TextBlock Name="Recommended" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 <TextBlock Classes="note" Name="Reason"/>
                 <WrapPanel>
-                    <Button Name="UseAuto" Content="Automatikus módra váltás" Click="UseAuto_Click" Margin="0,3,8,3"/>
-                    <Button Content="Új felmérés" Click="Rescan_Click" Margin="0,3,0,3"/>
+                    <Button Name="UseAuto" Content="{DynamicResource WT9}" Click="UseAuto_Click" Margin="0,3,8,3"/>
+                    <Button Content="{DynamicResource WT10}" Click="Rescan_Click" Margin="0,3,0,3"/>
                 </WrapPanel>
-                <Expander Header="Mit vizsgált a program?" HorizontalAlignment="Stretch">
+                <Expander Header="{DynamicResource WT11}" HorizontalAlignment="Stretch">
                     <StackPanel Spacing="8">
                         <TextBlock Classes="note" Name="MachineInfo"/>
-                        <TextBlock Classes="note" Text="A felmérés a gépeden fut, nem küld adatot. A javaslat becslés. Az új felmérés csak automatikus módban változtatja meg az előnézetet."/>
+                        <TextBlock Classes="note" Text="{DynamicResource WT12}"/>
                     </StackPanel>
                 </Expander>
             </StackPanel>
         </Border>
-        <Expander Name="Advanced" Header="Memória és videó • kézi beállítások" HorizontalAlignment="Stretch">
+        <Expander Name="Advanced" Header="{DynamicResource WT13}" HorizontalAlignment="Stretch">
             <StackPanel Spacing="8">
-                <TextBlock Classes="note" Text="Ha módosítasz egy értéket, a profil Egyénire vált. A többi értéket megtartjuk."/>
-                <CheckBox Name="CacheEnabledBox" Content="Hátterek tárolása a memóriában"/>
-                <TextBlock Classes="note" Text="Gyakori váltáskor kevesebb fájlt kell újra beolvasni. Ha kevés a szabad memória vagy csak egy hátteret használsz, kikapcsolhatod."/>
-                <CheckBox Name="CacheAutoBox" Content="Automatikus méretezés"/>
+                <TextBlock Classes="note" Text="{DynamicResource WT14}"/>
+                <CheckBox Name="CacheEnabledBox" Content="{DynamicResource WT15}"/>
+                <TextBlock Classes="note" Text="{DynamicResource WT16}"/>
+                <CheckBox Name="CacheAutoBox" Content="{DynamicResource WT17}"/>
                 <TextBlock Name="CacheAdviceText" Classes="note"/>
-                <Button Content="Mappa újbóli felmérése" Click="CacheAdvice_Click"/>
+                <Button Content="{DynamicResource WT18}" Click="CacheAdvice_Click"/>
                 <StackPanel Name="ManualLimit" Spacing="4">
-                    <TextBlock Text="Gyorsítótár mérete (MiB)" FontWeight="SemiBold"/>
-                    <NumericUpDown Name="CacheLimitNumeric" Minimum="128" Maximum="8192" Increment="64" FormatString="0" AutomationProperties.Name="Gyorsítótár mérete MiB-ban"/>
-                    <TextBlock Classes="note" Text="1024 MiB = 1 GiB. A korlát csak a tárolt fájlokra vonatkozik. A lejátszás további memóriát használ."/>
+                    <TextBlock Text="{DynamicResource WT19}" FontWeight="SemiBold"/>
+                    <NumericUpDown Name="CacheLimitNumeric" Minimum="128" Maximum="8192" Increment="64" FormatString="0" AutomationProperties.Name="{DynamicResource WT20}"/>
+                    <TextBlock Classes="note" Text="{DynamicResource WT21}"/>
                 </StackPanel>
                 <TextBlock Name="Coverage" Classes="note"/>
                 <Separator/>
-                <TextBlock Text="Videók közötti váltás" FontWeight="SemiBold"/>
-                <ComboBox Name="SnapshotModeBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Videós átmenetek"/>
+                <TextBlock Text="{DynamicResource WT22}" FontWeight="SemiBold"/>
+                <ComboBox Name="SnapshotModeBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource WT23}"/>
                 <TextBlock Classes="note" Name="SnapshotHelp"/>
                 <StackPanel Name="ResolutionPanel" Spacing="5">
-                    <TextBlock Text="Áttűnés maximális felbontása" TextWrapping="Wrap"/>
-                    <ComboBox Name="SnapshotResolutionBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Áttűnés felbontása"/>
-                    <TextBlock Classes="note" Text="720p kevesebb memóriát kér, 1080p általában elég. 1440p vagy 2160p nagy kijelzőn lehet élesebb. A videó lejátszási felbontása nem változik."/>
+                    <TextBlock Text="{DynamicResource WT24}" TextWrapping="Wrap"/>
+                    <ComboBox Name="SnapshotResolutionBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource WT25}"/>
+                    <TextBlock Classes="note" Text="{DynamicResource WT26}"/>
                 </StackPanel>
             </StackPanel>
         </Expander>
-        <TextBlock Classes="section" Text="Lejátszás"/>
-        <TextBlock Text="Hány másodpercenként váltson hátteret?" TextWrapping="Wrap"/>
+        <TextBlock Classes="section" Text="{DynamicResource WT27}"/>
+        <TextBlock Text="{DynamicResource WT28}" TextWrapping="Wrap"/>
         <NumericUpDown Name="IntervalNumeric" Minimum="1" Maximum="86400" FormatString="0"/>
-        <CheckBox Name="ShuffleCheckBox" Content="Véletlenszerű sorrend"/>
-        <CheckBox Name="PerMonitorCheckBox" Content="Minden monitoron másik háttér"/>
-        <TextBlock Text="Videódekódolás"/>
-        <ComboBox Name="DecoderBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Videódekódolás"/>
+        <CheckBox Name="ShuffleCheckBox" Content="{DynamicResource WT29}"/>
+        <CheckBox Name="PerMonitorCheckBox" Content="{DynamicResource WT30}"/>
+        <TextBlock Text="{DynamicResource WT31}"/>
+        <ComboBox Name="DecoderBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource WT31}"/>
         <TextBlock Name="DecoderHelp" TextWrapping="Wrap" Opacity="0.85"/>
-        <CheckBox Name="MutedCheckBox" Content="Videó némítása"/>
-        <CheckBox Name="AutoStartCheckBox" Content="Indítás a Windowszal"/>
-        <Expander Header="Átmenetek és effektek" HorizontalAlignment="Stretch">
+        <CheckBox Name="MutedCheckBox" Content="{DynamicResource WT32}"/>
+        <CheckBox Name="AutoStartCheckBox" Content="{DynamicResource WT33}"/>
+        </StackPanel>
+        <StackPanel Name="EffectsPane" IsVisible="False" Spacing="12">
+        <Border Background="#101625" Height="206" CornerRadius="12" ClipToBounds="True">
+            <Grid Name="Stage" ClipToBounds="True"/>
+        </Border>
+        <Button Name="PlayPreview" Content="{DynamicResource WT34}" Click="Preview_Click" HorizontalAlignment="Center"/>
         <StackPanel Spacing="8">
-        <TextBlock Text="Váltási effekt" FontWeight="Bold"/>
+        <TextBlock Text="{DynamicResource WT35}" FontWeight="Bold"/>
         <ComboBox Name="TransitionComboBox" HorizontalAlignment="Stretch"/>
-        <TextBlock Text="Átmenet hossza (1000 ms = 1 másodperc)"/>
+        <TextBlock Text="{DynamicResource WT36}"/>
         <NumericUpDown Name="TransitionDurationNumeric" Minimum="100" Maximum="3000" Increment="100" FormatString="0"/>
-        <TextBlock Text="Átmenet iránya:"/>
+        <TextBlock Text="{DynamicResource WT37}"/>
         <ComboBox Name="TransitionDirectionBox" HorizontalAlignment="Stretch"/>
-        <Expander Name="RandomEffectsExpander" Header="Véletlenszerű mód effektjei" HorizontalAlignment="Stretch">
+        <Expander Name="RandomEffectsExpander" Header="{DynamicResource WT38}" HorizontalAlignment="Stretch">
             <StackPanel Spacing="6">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Mind" Click="SelectAllTransitions_Click"/>
-                    <Button Content="Egyik sem" Click="ClearTransitions_Click"/>
+                    <Button Content="{DynamicResource WT39}" Click="SelectAllTransitions_Click"/>
+                    <Button Content="{DynamicResource WT40}" Click="ClearTransitions_Click"/>
                 </StackPanel>
-                <TextBlock Text="Ha nincs kijelölve effekt, közvetlen váltás történik." TextWrapping="Wrap"/>
+                <TextBlock Text="{DynamicResource WT41}" TextWrapping="Wrap"/>
                 <StackPanel Name="RandomEffectsPanel" Spacing="3"/>
             </StackPanel>
         </Expander>
         </StackPanel>
+        </StackPanel>
+        <StackPanel Name="Other" Spacing="10">
+        <Expander Header="{DynamicResource WT42}" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{DynamicResource WT43}" FontWeight="SemiBold"/>
+                <ComboBox Name="AdaptiveBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource WT44}">
+                    <ComboBoxItem Content="{DynamicResource WT45}"/>
+                    <ComboBoxItem Content="{DynamicResource WT46}"/>
+                    <ComboBoxItem Content="{DynamicResource WT47}"/>
+                </ComboBox>
+                <TextBlock Classes="note" Text="{DynamicResource WT48}"/>
+                <TextBlock Text="{DynamicResource WT49}" FontWeight="SemiBold"/>
+                <TextBlock Classes="note" Text="{DynamicResource WT50}"/>
+                <Button Content="{DynamicResource WT51}" Click="RefreshApps_Click"/>
+                <ComboBox Name="RunningApps" HorizontalAlignment="Stretch" SelectionChanged="RunningChanged" AutomationProperties.Name="{DynamicResource WT52}"/>
+                <Button Content="{DynamicResource WT53}" Click="BrowseApp_Click"/>
+                <TextBox Name="RuleExe" Watermark="{DynamicResource WT54}" MaxLength="200" AutomationProperties.Name="{DynamicResource WT55}"/>
+                <ComboBox Name="RuleAction" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource WT56}"/>
+                <CheckBox Name="HalfCache" Content="{DynamicResource WT57}"/>
+                <CheckBox Name="RuleEnabled" Content="{DynamicResource WT58}" IsChecked="True"/>
+                <Button Name="AddRuleButton" Content="{DynamicResource WT59}" Click="AddRule_Click"/>
+                <TextBlock Name="RuleNotice" Classes="note" TextWrapping="Wrap"/>
+                <ListBox Name="RuleList" MaxHeight="160" SelectionChanged="RuleSelected" AutomationProperties.Name="{DynamicResource WT60}"/>
+                <Button Content="{DynamicResource WT61}" Click="RemoveRule_Click"/>
+                <TextBlock Classes="note" Text="{DynamicResource WT62}"/>
+            </StackPanel>
         </Expander>
-        <Expander Header="Játék, más alkalmazások és alvó mód" HorizontalAlignment="Stretch">
+        <Expander Header="{DynamicResource WT63}" HorizontalAlignment="Stretch">
         <StackPanel Spacing="8">
-        <TextBlock Classes="note" Text="A szünet megőrzi a lejátszót. A leállítás elengedi a képet és a videót. Az azonnali ürítést játékhoz vagy alváshoz válaszd, ha több szabad memória kell."/>
+        <TextBlock Classes="note" Text="{DynamicResource WT64}"/>
         <Border Background="#107E77CD" Padding="12" CornerRadius="8">
             <StackPanel Spacing="6">
-                <TextBlock Text="Gyorsítótár leállításkor" FontWeight="SemiBold"/>
-                <ComboBox Name="RetentionBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Gyorsítótár leállításkor"/>
+                <TextBlock Text="{DynamicResource WT65}" FontWeight="SemiBold"/>
+                <ComboBox Name="RetentionBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource WT65}"/>
                 <TextBlock Name="RetentionHint" Classes="note"/>
-                <TextBlock Classes="note" Text="Az ürítés csak akkor indul, ha minden háttér leállt. Kevés szabad memória esetén a program korábban is elengedhet fájlokat. A lemezen minden fájl megmarad."/>
+                <TextBlock Classes="note" Text="{DynamicResource WT66}"/>
             </StackPanel>
         </Border>
-        <TextBlock Text="Másik alkalmazás előtérben" FontWeight="SemiBold"/>
-        <TextBlock Classes="note" Text="A tálca és a rejtett ikonok menüje kivétel. A teljes képernyős és a nagy méretű ablakokra külön szabály vonatkozik."/>
+        <TextBlock Text="{DynamicResource WT67}" FontWeight="SemiBold"/>
+        <TextBlock Classes="note" Text="{DynamicResource WT68}"/>
         <ComboBox Name="ForegroundBox" HorizontalAlignment="Stretch">
-            <ComboBoxItem Content="Fut tovább"/>
-            <ComboBoxItem Content="Némítás"/>
-            <ComboBoxItem Content="Szünet"/>
-            <ComboBoxItem Content="Leállítás"/>
-            <ComboBoxItem Content="Leállítás és azonnali ürítés"/>
+            <ComboBoxItem Content="{DynamicResource WT69}"/>
+            <ComboBoxItem Content="{DynamicResource WT70}"/>
+            <ComboBoxItem Content="{DynamicResource WT71}"/>
+            <ComboBoxItem Content="{DynamicResource WT72}"/>
+            <ComboBoxItem Content="{DynamicResource WT73}"/>
         </ComboBox>
-        <TextBlock Text="Másik alkalmazás teljes méretben:"/>
+        <TextBlock Text="{DynamicResource WT74}"/>
         <ComboBox Name="MaximizedBox" HorizontalAlignment="Stretch">
-            <ComboBoxItem Content="Fut tovább"/>
-            <ComboBoxItem Content="Némítás"/>
-            <ComboBoxItem Content="Szünet"/>
-            <ComboBoxItem Content="Leállítás"/>
-            <ComboBoxItem Content="Leállítás és azonnali ürítés"/>
+            <ComboBoxItem Content="{DynamicResource WT69}"/>
+            <ComboBoxItem Content="{DynamicResource WT70}"/>
+            <ComboBoxItem Content="{DynamicResource WT71}"/>
+            <ComboBoxItem Content="{DynamicResource WT72}"/>
+            <ComboBoxItem Content="{DynamicResource WT73}"/>
         </ComboBox>
-        <TextBlock Text="Másik alkalmazás teljes képernyőn:"/>
+        <TextBlock Text="{DynamicResource WT75}"/>
         <ComboBox Name="FullscreenBox" HorizontalAlignment="Stretch">
-            <ComboBoxItem Content="Fut tovább"/>
-            <ComboBoxItem Content="Némítás"/>
-            <ComboBoxItem Content="Szünet"/>
-            <ComboBoxItem Content="Leállítás"/>
-            <ComboBoxItem Content="Leállítás és azonnali ürítés"/>
+            <ComboBoxItem Content="{DynamicResource WT69}"/>
+            <ComboBoxItem Content="{DynamicResource WT70}"/>
+            <ComboBoxItem Content="{DynamicResource WT71}"/>
+            <ComboBoxItem Content="{DynamicResource WT72}"/>
+            <ComboBoxItem Content="{DynamicResource WT73}"/>
         </ComboBox>
-        <TextBlock Text="Másik alkalmazás hangot játszik le:"/>
+        <TextBlock Text="{DynamicResource WT76}"/>
         <ComboBox Name="AudioBox" HorizontalAlignment="Stretch">
-            <ComboBoxItem Content="Fut tovább"/>
-            <ComboBoxItem Content="Némítás"/>
+            <ComboBoxItem Content="{DynamicResource WT69}"/>
+            <ComboBoxItem Content="{DynamicResource WT70}"/>
         </ComboBox>
-        <TextBlock Text="Kijelző alvó állapotban:"/>
+        <TextBlock Text="{DynamicResource WT77}"/>
         <ComboBox Name="DisplayBox" HorizontalAlignment="Stretch">
-            <ComboBoxItem Content="Fut tovább"/>
-            <ComboBoxItem Content="Szünet"/>
-            <ComboBoxItem Content="Leállítás"/>
-            <ComboBoxItem Content="Leállítás és azonnali ürítés"/>
+            <ComboBoxItem Content="{DynamicResource WT69}"/>
+            <ComboBoxItem Content="{DynamicResource WT71}"/>
+            <ComboBoxItem Content="{DynamicResource WT72}"/>
+            <ComboBoxItem Content="{DynamicResource WT73}"/>
         </ComboBox>
-        <CheckBox Name="FullscreenAllCheckBox" Content="Teljes méret / képernyő: minden monitorra vonatkozzon"/>
+        <CheckBox Name="FullscreenAllCheckBox" Content="{DynamicResource WT108}"/>
         </StackPanel>
         </Expander>
+    </StackPanel>
     </StackPanel>
     </ScrollViewer>
     <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="#38888888" Padding="20,12">
         <StackPanel Spacing="8">
-            <TextBlock Name="ErrorText" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="False" Text="Válassz elérhető mappát a Tallózás gombbal."/>
+            <TextBlock Name="ErrorText" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="False" Text="{DynamicResource WT78}"/>
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                <Button Content="Mégse" Click="Cancel_Click"/>
-                <Button Grid.Column="1" Name="SaveSettings" Classes="accent" Content="Mentés és alkalmazás" HorizontalAlignment="Stretch"
+                <Button Content="{DynamicResource WT79}" Click="Cancel_Click"/>
+                <Button Grid.Column="1" Name="SaveSettings" Classes="accent" Content="{DynamicResource WT80}" HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center" Click="SaveButton_Click"/>
             </Grid>
         </StackPanel>
     </Border>
     </Grid>
-</Window>
+</UserControl>

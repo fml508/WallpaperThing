@@ -7,7 +7,7 @@ using WallpaperEngine.Services.Panels;
 
 namespace WallpaperEngine.Views;
 
-public partial class PerformanceWindow : Window
+public partial class PerformanceWindow : UserControl
 {
     private readonly PanelClient? _client;
     private readonly DispatcherTimer _timer=new(){Interval=TimeSpan.FromSeconds(1)};
@@ -17,13 +17,26 @@ public partial class PerformanceWindow : Window
     {
         _client=client;
         _timer.Tick+=(_,_)=>Refresh();
-        Opened+=(_,_)=>{ Refresh(); _timer.Start(); };
+
         Details.PropertyChanged+=(_,e)=>{ if(e.Property==Expander.IsExpandedProperty && Details.IsExpanded) Refresh(); };
-        Closed+=(_,_)=>{ _closed=true; _timer.Stop(); };
+    }
+    internal void Monitor(bool active)
+    {
+        if (active) { Refresh(); _timer.Start(); }
+        else
+        {
+            _timer.Stop();
+            if (_client != null) _ = _client.Request(new(Command.EndMeasure));
+        }
+    }
+    internal void Shutdown()
+    {
+        _closed=true;
+        Monitor(false);
     }
     private async void Refresh()
     {
-        if (_closed || _reading || _client==null || WindowState==WindowState.Minimized) return;
+        if (_closed || _reading || _client==null || !IsVisible || (TopLevel.GetTopLevel(this) as Window)?.WindowState==WindowState.Minimized) return;
         _reading=true;
         try
         {
@@ -36,7 +49,7 @@ public partial class PerformanceWindow : Window
                 return;
             }
             using var self=Process.GetCurrentProcess();
-            Overview.Text=data.Overview+$"\nKezelőfelület RAM (munkakészlet): {self.WorkingSet64/1048576d:N0} MiB";
+            Overview.Text=data.Overview+(_client.Settings.EnglishUI ? $"\nUI RAM: {self.WorkingSet64/1048576d:N0} MiB" : $"\nKezelőfelület RAM (munkakészlet): {self.WorkingSet64/1048576d:N0} MiB");
             EmptyCache.IsEnabled=data.CanClear;
             CacheProgress.IsVisible=RetentionText.IsVisible=data.Visible;
             CacheProgress.Value=data.Progress;

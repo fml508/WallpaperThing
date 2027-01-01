@@ -1,0 +1,70 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ x:Class="WallpaperEngine.Views.StudioWindow" Title="WallpaperThing" Width="1120" Height="750"
+ MinWidth="380" MinHeight="350" SystemDecorations="Full" WindowStartupLocation="CenterScreen">
+ <Window.Styles>
+   <Style Selector="Button.nav">
+     <Setter Property="HorizontalAlignment" Value="Stretch"/>
+     <Setter Property="HorizontalContentAlignment" Value="Left"/>
+     <Setter Property="Background" Value="Transparent"/>
+     <Setter Property="CornerRadius" Value="8"/>
+     <Setter Property="Padding" Value="14,12"/>
+   </Style>
+   <Style Selector="Button.nav.active">
+     <Setter Property="Background" Value="#365D83FA"/>
+     <Setter Property="FontWeight" Value="SemiBold"/>
+   </Style>
+   <Style Selector="Button"><Setter Property="CornerRadius" Value="7"/></Style>
+ </Window.Styles>
+ <Grid RowDefinitions="Auto,*">
+    <ComboBox Name="CompactMenu" Margin="12,10" HorizontalAlignment="Stretch" IsVisible="False" AutomationProperties.Name="Navigation"/>
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+      <Border Name="Rail" Width="208" Background="#118596BE" Padding="14,22,14,12">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <TextBlock Text="WallpaperThing" FontSize="20" FontWeight="Bold" Margin="11,0,0,24"/>
+          <ScrollViewer Grid.Row="1"><StackPanel Name="MenuButtons" Spacing="5"/></ScrollViewer>
+          <TextBlock Grid.Row="2" Margin="11,12" Opacity=".65" Text="3.0.0    /    Ctrl + 1–6"/>
+        </Grid>
+      </Border>
+      <Grid Grid.Column="1" Name="Pages">
+        <ScrollViewer Name="HomePage">
+          <StackPanel Margin="24" Spacing="18" MaxWidth="900">
+            <Border CornerRadius="16" Padding="28,34">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Color="#112540" Offset="0"/><GradientStop Color="#384C98" Offset=".62"/><GradientStop Color="#6851A5" Offset="1"/>
+                </LinearGradientBrush>
+              </Border.Background>
+              <StackPanel Spacing="12">
+                <TextBlock Text="WALLPAPERTHING    /    3.0" Foreground="#C3D7FF" FontWeight="SemiBold"/>
+                <TextBlock Name="Intro" Foreground="White" FontSize="29" FontWeight="Bold" TextWrapping="Wrap"/>
+                <TextBlock Name="CurrentFolder" TextWrapping="Wrap" Foreground="White"/>
+                <WrapPanel>
+                  <Button Name="GoLocal" Margin="0,6,8,0" Background="#F4F7FF" Foreground="#132647" Padding="16,10"/>
+                  <Button Name="GoOnline" Margin="0,6,8,0" Background="#312254" Foreground="White" Padding="16,10"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <TextBlock Name="SummaryTitle" FontSize="21" FontWeight="SemiBold"/>
+            <Border Background="#158596BE" CornerRadius="12" Padding="20">
+              <StackPanel Spacing="14">
+                <TextBlock Name="Summary" TextWrapping="Wrap" FontSize="16" LineHeight="26"/>
+                <WrapPanel><Button Name="GoEffects" Margin="0,4,8,0"/><Button Name="GoSettings" Margin="0,4,0,0"/></WrapPanel>
+              </StackPanel>
+            </Border>
+            <TextBlock Name="Tip" TextWrapping="Wrap" Opacity=".75"/>
+          </StackPanel>
+        </ScrollViewer>
+        <Grid Name="LocalPage" Margin="20" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12" IsVisible="False">
+          <TextBlock Name="LocalTitle" FontWeight="SemiBold" FontSize="24"/>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox Name="Filter" AutomationProperties.Name="Search"/>
+            <Button Name="Reload" Grid.Column="1"/>
+          </Grid>
+          <ListBox Grid.Row="2" Name="Files" AutomationProperties.Name="Media"/>
+          <TextBlock Grid.Row="3" Name="LibraryState" TextWrapping="Wrap"/>
+          <Button Grid.Row="4" Name="ApplyFile" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="accent"/>
+        </Grid>
+      </Grid>
+    </Grid>
+ </Grid>
+</Window>

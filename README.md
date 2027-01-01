@@ -6,7 +6,21 @@
 ## Wallpaper Program
 This program sets pictures and videos as your desktop background and changes them at a given interval. It is built with cross-platform tools, but currently runs on **Windows only**.
 
-**Current development version:** v2.8.1 (Windows executable version: 2.8.1.0)
+**Current development version:** v3.0.0 (Windows executable version: 3.0.0.0)
+
+### Unified controls
+
+Choose **WallpaperThing** in the tray menu for Home. Existing tray shortcuts select pages in the same window. Closing the separate UI process leaves playback running.
+
+Use **Ctrl + 1–6** for Home, Local library, Online wallpapers, Effects, Performance and Settings. A compact selector replaces the sidebar in narrow windows. **Ctrl + F** filters local media by filename. Applying a local file keeps the normal slideshow schedule and playback rules.
+
+Preview transitions with two sample landscapes. Settings and Effects share one draft. Save applies both pages and Cancel discards both. Choose a system, light or dark theme and Hungarian or English labels in Settings. Some messages and the tray menu remain in Hungarian.
+
+### Adaptive load control and application rules
+
+The profile default enables monitoring for Automatic. Under sustained load, low free memory or battery power, preloading pauses and video transition frames are capped at 720p. The cache budget shrinks gradually under memory pressure and recovers in steps. Emergency memory protection stays active.
+
+Pick a running app or EXE, choose an action, add it to the list and save. Rules match by executable name. A rule replaces the general foreground and window coverage actions for the focused window. Other windows, display sleep, manual pause and audio rules still apply. Halving the cache affects every display. The Windows Direct3D hint supplements fullscreen geometry checks.
 
 ### Video decoding
 
@@ -30,7 +44,7 @@ Upgrades keep your previous settings under **Egyéni**. Choose **Automatikus** t
 
 Right-click the tray icon for settings. The foreground rule skips recognized notification-area panels and their menus. Full-screen, maximized, audio and display rules still apply. The performance window shows a summary first. Expand **Részletes diagnosztika** for all counters.
 
-### Features (v2.8.1)
+### Features (v3.0.0)
 
 In memory mode the incoming frame is prepared before playback. The 4 MiB idle limit applies only to the temporary video scratch buffer. The media cache has a separate budget.
 

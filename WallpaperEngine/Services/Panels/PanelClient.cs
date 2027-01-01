@@ -44,10 +44,8 @@ internal sealed class PanelClient(IClassicDesktopStyleApplicationLifetime deskto
     private long _serial;
     private bool _closing;
     private int _draining;
-    private SettingsWindow? _settings;
-    private WallpaperBrowserWindow? _browser;
-    private PerformanceWindow? _performance;
-
+    private StudioWindow? _studio;
+    private Task _drain = Task.CompletedTask;
     internal async void Run()
     {
         try
@@ -99,9 +97,8 @@ internal sealed class PanelClient(IClassicDesktopStyleApplicationLifetime deskto
         _closing=true;
         SourceRequestPolicy.Shared.Restricted=null;
         _answer?.TrySetResult(new(Command.Answer));
-        _settings?.Close();
-        _performance?.Close();
-        if (_browser!=null) await _browser.CloseAndDrainAsync();
+        _studio?.Close();
+        await _drain;
         desktop.Shutdown();
     }
 
@@ -115,43 +112,35 @@ internal sealed class PanelClient(IClassicDesktopStyleApplicationLifetime deskto
 
     private void Show(Panel panel)
     {
-        Window? current=panel switch
+        if (_studio == null)
         {
-            Panel.Settings=>_settings, Panel.Browser=>_browser, Panel.Performance=>_performance,
-            _=>throw new InvalidDataException()
-        };
-        if (current!=null)
-        {
-            if (current.WindowState==WindowState.Minimized) current.WindowState=WindowState.Normal;
-            current.Activate();
-            return;
+            var window = _studio = new StudioWindow(this);
+            window.Closed += (_,_) =>
+            {
+                _studio = null;
+                _drain = Drain(window, _drain);
+            };
+            window.Navigate(panel);
+            window.Show();
         }
-        Window created=panel switch
+        else
         {
-            Panel.Settings=>_settings=new SettingsWindow(this),
-            Panel.Browser=>_browser=new WallpaperBrowserWindow(this),
-            _=>_performance=new PerformanceWindow(this)
-        };
-        created.Closed+=async (_,_) =>
+            if (_studio.WindowState == WindowState.Minimized) _studio.WindowState = WindowState.Normal;
+            _studio.Navigate(panel);
+        }
+        _studio?.Activate();
+    }
+
+    private async Task Drain(StudioWindow window, Task previous)
+    {
+        _draining++;
+        try { await Task.WhenAll(previous,window.Finish()); }
+        catch(Exception ex) { Log.Write(ex.Message); }
+        finally
         {
-            if (created==_settings) _settings=null;
-            if (created==_performance) _performance=null;
-            if (created==_browser) _browser=null;
-            _draining++;
-            try
-            {
-                if (created is WallpaperBrowserWindow browser) await browser.PendingOperation;
-                if (created is PerformanceWindow && !_closing) await Request(new(Command.EndMeasure));
-            }
-            finally
-            {
-                _draining--;
-                if (!_closing && _draining==0 && _settings==null && _browser==null && _performance==null)
-                    await Signal(Command.Idle);
-            }
-        };
-        created.Show();
-        created.Activate();
+            _draining--;
+            if (!_closing && _draining==0 && _studio==null) await Signal(Command.Idle);
+        }
     }
 
     internal async Task<Packet> Request(Packet request)
@@ -181,13 +170,13 @@ internal sealed class PanelClient(IClassicDesktopStyleApplicationLifetime deskto
         FirstRun=false;
         Limit=reply.Limit;
         SystemInfo=reply.Machine;
-        _browser?.FolderChanged();
+        _studio?.Saved();
         return true;
     }
 
     internal Machine ScanMachine()
     {
-        var screens=_settings?.Screens.All;
+        var screens=_studio?.Screens.All;
         return screens==null ? SystemInfo : Machine.Read(screens.Select(s=>s.Bounds.Height).DefaultIfEmpty(0).Max(),screens.Count);
     }
     internal bool IsInMediaFolder(string path) =>

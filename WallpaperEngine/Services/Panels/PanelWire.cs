@@ -12,7 +12,7 @@ using WallpaperEngine.Services.WallpaperSources;
 
 namespace WallpaperEngine.Services.Panels;
 
-internal enum Panel { None, Settings, Browser, Performance }
+internal enum Panel { None, Settings, Browser, Performance, Home, Library, Effects }
 internal enum Command { Unknown, Open, Answer, Save, Refresh, Apply, Measure, Clear, Idle, Policy, EndMeasure, Ready }
 
 internal sealed record Packet(Command Kind, Panel Window = Panel.None, long Serial = 0,

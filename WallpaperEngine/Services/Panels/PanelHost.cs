@@ -153,7 +153,9 @@ internal sealed class PlayerSession(MainWindowViewModel player) : IDisposable
             {
                 case Command.Measure:
                     _metrics ??= new PlayerMetrics(player.MediaCache);
-                    return yes with { Stats=_metrics.Capture(req.Details) };
+                    var stats = _metrics.Capture(req.Details,player.Settings.EnglishUI);
+                    stats.Overview += "\n" + player.RuleStatus;
+                    return yes with { Stats=stats };
                 case Command.EndMeasure:
                     Dispose();
                     return yes;
@@ -166,7 +168,7 @@ internal sealed class PlayerSession(MainWindowViewModel player) : IDisposable
                 case Command.Apply when req.Path is { } path && Path.IsPathFullyQualified(path):
                     return await player.ShowDownloadedWallpaperAsync(path) ? yes : no;
                 case Command.Save when req.Settings is { } draft:
-                    if (!Path.IsPathFullyQualified(draft.FolderPath) || draft.IntervalSeconds is <1 or >86400 ||
+                    if (draft.UiTheme is < 0 or > 2 || !draft.ValidRules() || !Path.IsPathFullyQualified(draft.FolderPath) || draft.IntervalSeconds is <1 or >86400 ||
                         !Enum.IsDefined(draft.VideoDecoderMode) || !Enum.IsDefined(draft.Profile)) return no;
                     var machine=player.ScanMachine();
                     if (!await Task.Run(draft.Save)) return no;

@@ -34,7 +34,7 @@ internal sealed class PlayerMetrics(MediaRamCache cache) : IDisposable
     private TimeSpan _cpu;
     public void Dispose() { proc.Dispose(); _gpu.Dispose(); }
     private static double MiB(long bytes)=>bytes/1048576d;
-    internal Metrics Capture(bool details)
+    internal Metrics Capture(bool details, bool english=false)
     {
         var data=new Metrics();
         proc.Refresh();
@@ -65,6 +65,22 @@ internal sealed class PlayerMetrics(MediaRamCache cache) : IDisposable
                 status.DueAt is long due ? $"A háttér leállt. Ürítésig még {TimeSpan.FromMilliseconds(Math.Max(0,due-now)):mm\\:ss}." :
                 "A háttér leállt. A fájlok a memóriában maradnak.";
             data.Progress=c.LimitBytes==0?0:Math.Clamp(100d*c.ResidentBytes/c.LimitBytes,0,100);
+        }
+        if (english)
+        {
+            data.Overview=$"Player CPU: {usage} • RAM including cache: {MiB(memory.WorkingSet):N0} MiB";
+            data.SimpleFrames=$"Captured: {ok} • Failed: {missed}";
+            if (_cache!=null)
+            {
+                var stats=_cache.Stats;
+                data.SimpleCache=stats.LimitBytes==0?"Off. Files open directly.":
+                    $"{stats.Entries} cached • {MiB(stats.ResidentBytes):N0} / {MiB(stats.LimitBytes):N0} MiB";
+                var state=_cache.PlaybackStatus;
+                data.RetentionText=state.UnderPressure?"Low memory. Cache loading suspended.":
+                    !state.Stopped?"Playing or paused.":stats.RetiredBytes>0?"Waiting for readers to close.":
+                    stats.Entries==0?"Stopped. Cache empty.":state.DueAt is long deadline?
+                    $"Stopped. Clearing in {Math.Max(0,deadline-now)/1000} s.":"Stopped. Keeping cached files.";
+            }
         }
         if (!details)
         {
@@ -112,6 +128,23 @@ internal sealed class PlayerMetrics(MediaRamCache cache) : IDisposable
             $"Kimenet: {N(FrameFailure.Output)}   •   Méret: {N(FrameFailure.Size)}   •   Dekóder: {N(FrameFailure.Decoder)}   •   Indítás: {N(FrameFailure.Play)}\n"+
             $"PNG: {N(FrameFailure.Png)}   •   Egyéb: {N(FrameFailure.Unexpected)}\n"+
             $"Utolsó hiba: {StorageDiagnostics.LastFailure}";
+        if(english)
+        {
+            data.DecoderText=$"Decoder: {VideoDecoder.Requested} • VLC: {VideoDecoder.Last} • Reports: {VideoDecoder.HardwareReports} • Software retries: {VideoDecoder.SoftwareRetries}";
+            data.GpuText=data.GpuText.Replace("GPU videódekódolás (legaktívabb motor)","GPU video decode (busiest engine)").Replace("Saját GPU-memória","Dedicated GPU memory").Replace("Megosztott","Shared");
+            data.ProcessText=data.ProcessText.Replace("Olvasás","Read").Replace("Írás","Write").Replace("Folyamat összesen","Process total").Replace("olvasás","read").Replace("írás","written").Replace("Folyamat I/O nem érhető el","Process I/O unavailable");
+            data.MemoryText=$"Working set: {MiB(memory.WorkingSet):F1} MiB • Private: {privateRam.Replace("nem elérhető","unavailable")}\n"+
+                $"Private commit: {MiB(memory.PrivateCommit):F1} MiB • .NET: {MiB(GC.GetTotalMemory(false)):F1} MiB\n"+
+                $"GC committed: {MiB(heap.TotalCommittedBytes):F1} MiB • Gen 2: {GC.CollectionCount(2)}\n"+
+                $"Heap: {MiB(heap.HeapSizeBytes):F1} MiB • Fragmentation: {MiB(heap.FragmentedBytes):F1} MiB\n"+
+                $"LOH: {loh.Replace("ebből töredezett","fragmented").Replace("nincs adat","unavailable")}\n"+
+                $"Frame buffer: {MiB(MemoryFrameProvider.BufferBytes):F1} MiB • Helpers: {MemoryFrameProvider.ActiveDecoders}\n"+
+                $"Images: {MainWindow.LiveImages} • Cache readers: {_cache?.Stats.ActiveLeases ?? 0}\n"+
+                $"Decoded: {MainWindow.Decoded} • Active: {MainWindow.ActiveDecodes} • Errors: {MainWindow.DecodeErrors}\n"+
+                $"Handles: {proc.HandleCount} • .NET pool threads: {System.Threading.ThreadPool.ThreadCount}";
+            data.CacheText=data.CacheText.Replace("Használat","Used").Replace("Betöltés alatt","Loading").Replace("Ebből olvasóra váró törölt adat","Retired").Replace("Elemei","Entries").Replace("Találat","Hits").Replace("hiány","misses").Replace("Előtöltve","Preloaded").Replace("Cache-be olvasva","Read into cache").Replace("Közvetlen megnyitások","Direct opens");
+            data.SnapshotText=data.SnapshotText.Replace("Indítás előtt előkészített videóképek","Prepared frames").Replace("Sikertelen képkockakérések","Failed requests").Replace("Sikertelen","Failed").Replace("Memóriából kinyert képkockák","Memory frames").Replace("Kompatibilitási PNG-k","Compatibility PNGs").Replace("sikeresen beolvasott PNG","read").Replace("Újrapróbálva","Retries").Replace("Ebből sikeres","Recovered").Replace("Megszakítva","Cancelled").Replace("Foglalt","Busy").Replace("Időtúllépés","Timeout").Replace("Videó vége","End of video").Replace("Kimenet","Output").Replace("Méret","Size").Replace("Dekóder","Decoder").Replace("Indítás","Start").Replace("Egyéb","Other").Replace("Utolsó hiba","Last error");
+        }
         return data;
         static long N(FrameFailure reason) => StorageDiagnostics.Count(reason);
     }

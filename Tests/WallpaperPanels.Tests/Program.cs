@@ -43,13 +43,20 @@ internal static class Program
     private static async void Exercise()
     {
         var life=(IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
-        for(int i=0;i<200 && life.Windows.Count<3;i++) await Task.Delay(30);
-        Check(life.Windows.Count==3,"one window per type, no playback windows");
-        var settings=life.Windows.OfType<SettingsWindow>().Single();
-        var perf=life.Windows.OfType<PerformanceWindow>().Single();
-        var browser=life.Windows.OfType<WallpaperBrowserWindow>().Single();
-        Check(browser.SystemDecorations==SystemDecorations.Full && browser.CanResize &&
-              !browser.ExtendClientAreaToDecorationsHint, "native browser caption enabled");
+        for(int i=0;i<300 && life.Windows.OfType<StudioWindow>().FirstOrDefault()?.Current!=Panel.Performance;i++) await Task.Delay(30);
+        Check(life.Windows.Count==1,"one shell for repeated tray commands");
+        var shell=life.Windows.OfType<StudioWindow>().Single();
+        var settings=shell.Editor!;
+        var perf=shell.MetricsPage!;
+        var browser=shell.Online!;
+        Check(shell.SystemDecorations==SystemDecorations.Full && shell.CanResize &&
+              !shell.ExtendClientAreaToDecorationsHint, "native shell caption enabled");
+        Check(!browser.IsVisible && perf.IsVisible && !settings.IsVisible,"one visible page");
+        for(int i=0;i<150 && perf.FindControl<TextBlock>("Overview")!.Text?.Contains("Lejátszó RAM")!=true;i++)
+            await Task.Delay(20);
+        Check(perf.FindControl<TextBlock>("Overview")!.Text?.Contains("Lejátszó RAM")==true,"metrics received");
+        perf.FindControl<Button>("EmptyCache")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        shell.Navigate(Panel.Settings);
         foreach(double scale in new[] {1.0,1.25,1.5,2.0})
         {
             var area=new PixelRect(-1360,0,1360,728);
@@ -59,15 +66,22 @@ internal static class Program
         }
         Check(settings.FindControl<ComboBox>("DecoderBox")!.SelectedIndex==1,"received hardware preference");
         settings.FindControl<ComboBox>("DecoderBox")!.SelectedIndex=2;
+        settings.FindControl<ComboBox>("AdaptiveBox")!.SelectedIndex=1;
+        settings.FindControl<TextBox>("RuleExe")!.Text="sample.exe";
+        settings.FindControl<ComboBox>("RuleAction")!.SelectedIndex=2;
+        settings.FindControl<Button>("AddRuleButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        settings.FindControl<ComboBox>("ThemeChoice")!.SelectedIndex=2;
+        settings.FindControl<ComboBox>("LanguageChoice")!.SelectedIndex=1;
+        foreach(var page in new[]{Panel.Library,Panel.Home,Panel.Browser,Panel.Settings})
+            shell.Navigate(page);
+        Check(shell.Editor==settings && shell.Online==browser && life.Windows.Count==1,"page reuse");
         settings.FindControl<Button>("SaveSettings")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         for(int i=0;i<200 && settings.IsVisible;i++) await Task.Delay(25);
-        Check(!settings.IsVisible && perf.IsVisible && browser.IsVisible,"save closes only settings");
-        Check(perf.FindControl<TextBlock>("Overview")!.Text!.Contains("Lejátszó RAM"),"player metrics received");
-        perf.FindControl<Button>("EmptyCache")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await Task.Delay(100);
-        browser.Close();
-        perf.Close();
+        Check(shell.Current==Panel.Home && shell.Editor==null && shell.IsVisible,"save returns home");
+        Check(shell.FindControl<Button>("GoSettings")!.Content?.ToString()=="Settings","English navigation");
+        Check(shell.RequestedThemeVariant==Avalonia.Styling.ThemeVariant.Dark,"dark theme");
         done=true;
+        shell.Close();
     }
 
     static async Task Parent()
@@ -114,7 +128,8 @@ internal static class Program
             {
                 Packet req=await wire.Receive();
                 if(req.Kind==Command.Idle) { Check(req.Serial==serial,"idle after last window"); break; }
-                if(req.Kind==Command.Save) saved=req.Settings?.VideoDecoderMode==DecodeMode.Software;
+                if(req.Kind==Command.Save) saved=req.Settings is { VideoDecoderMode: DecodeMode.Software, AdaptiveEnabled: true, EnglishUI: true, UiTheme: 2,
+                    Rules: [{ Exe: "sample.exe", Action: PlaybackAction.Pause, Enabled: true }] };
                 if(req.Kind==Command.Clear) cleared=true;
                 await wire.Send(new(Command.Answer,Ok:true,Stats:req.Kind==Command.Measure ? metrics.Capture(true):null));
             }

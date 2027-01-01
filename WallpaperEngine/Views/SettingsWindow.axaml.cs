@@ -15,7 +15,7 @@ using WallpaperEngine.Services.Panels;
 
 namespace WallpaperEngine.Views
 {
-    public partial class SettingsWindow : Window
+    public partial class SettingsWindow : UserControl
     {
         private static readonly PlaybackAction[] DisplayActions =
             { PlaybackAction.Run, PlaybackAction.Pause, PlaybackAction.Stop, PlaybackAction.StopAndClear };
@@ -36,7 +36,7 @@ namespace WallpaperEngine.Views
         private void UpdateRetentionHint()
         {
             RetentionBox.IsEnabled = CacheEnabledBox.IsChecked == true;
-            RetentionHint.Text = !RetentionBox.IsEnabled ? "A gyorsítótár ki van kapcsolva. A teljesítménybeállításoknál engedélyezheted." :
+            RetentionHint.Text = _english ? "Keeping files makes resume faster. Clear immediately to reclaim memory. Critical memory pressure overrides retention." : !RetentionBox.IsEnabled ? "A gyorsítótár ki van kapcsolva. A teljesítménybeállításoknál engedélyezheted." :
                 SelectedRetention switch
                 {
                     CacheRetention.Automatic => "Ha 5 percen belül visszaváltasz, a háttér a már betöltött fájlokat használhatja. Az azonnali ürítés felülírja a várakozást.",
@@ -49,6 +49,9 @@ namespace WallpaperEngine.Views
         private readonly PanelClient? _mainVm;
         private static readonly int[] SnapshotHeights = {480,720,1080,1440,2160};
         private CancellationTokenSource? _advice;
+        internal event Action? Finished;
+        internal void Shutdown() { _closed=true; _advice?.Cancel(); StopPreview(); }
+        private bool _english;
         private bool _saving, _closed;
 
         public SettingsWindow()
@@ -78,14 +81,15 @@ namespace WallpaperEngine.Views
 
         internal void LoadForm(AppSettings settings, Machine machine)
         {
+            _english=settings.EnglishUI;
             _machine = machine;
-            if (settings.FirstRun || _mainVm?.FirstRun==true) Welcome.Text = "Üdv a WallpaperThingben!";
+            if (settings.FirstRun || _mainVm?.FirstRun==true) Welcome.Text = _english ? "Welcome to WallpaperThing" : "Üdv a WallpaperThingben!";
             PathTextBox.Text = settings.FolderPath;
             IntervalNumeric.Value = settings.IntervalSeconds;
             ShuffleCheckBox.IsChecked = settings.Shuffle;
             PerMonitorCheckBox.IsChecked = settings.DifferentPerMonitor;
-            DecoderBox.ItemsSource = new[] { "Automatikus (ajánlott)", "Hardveres (GPU előnyben)", "Szoftveres (CPU)" };
-            DecoderBox.SelectionChanged += (_, _) => DecoderHelp.Text = DecoderBox.SelectedIndex switch
+            DecoderBox.ItemsSource = _english ? new[] { "Automatic (recommended)", "Hardware preferred", "Software" } : new[] { "Automatikus (ajánlott)", "Hardveres (GPU előnyben)", "Szoftveres (CPU)" };
+            DecoderBox.SelectionChanged += (_, _) => DecoderHelp.Text = _english ? "Automatic lets VLC choose. Try software for a black or flickering video. Software may use more CPU." : DecoderBox.SelectedIndex switch
             {
                 1 => "Először a videokártyát próbálja használni (D3D11VA, DXVA2). Ha a gyorsítás nem elérhető, a VLC szoftveresen is dekódolhat.",
                 2 => "Próbáld ki fekete kép vagy villódzás esetén. A processzor terhelése nőhet. A megjelenítés továbbra is használhatja a GPU-t.",
@@ -93,9 +97,15 @@ namespace WallpaperEngine.Views
             };
             DecoderBox.SelectedIndex = Enum.IsDefined(settings.VideoDecoderMode) ? (int)settings.VideoDecoderMode : 0;
             MutedCheckBox.IsChecked = settings.Muted;
-            RetentionBox.ItemsSource = RetentionChoices.Select(c => c.Label).ToArray();
+            RetentionBox.ItemsSource = _english ? new[] { "Automatic • 5 minutes", "Keep", "Clear immediately", "1 minute", "5 minutes", "15 minutes", "30 minutes" } : RetentionChoices.Select(c => c.Label).ToArray();
             RetentionBox.SelectedIndex = Math.Max(0, Array.FindIndex(RetentionChoices, c => c.Value == settings.Retention));
             RetentionBox.SelectionChanged += (_, _) => UpdateRetentionHint();
+            AdaptiveBox.SelectedIndex = settings.AdaptiveEnabled switch { true => 1, false => 2, _ => 0 };
+            RuleAction.ItemsSource = _english ? new[] { "Keep playing", "Mute", "Pause", "Stop", "Stop and clear" } : ActionsHu;
+            RuleAction.SelectedIndex = 0;
+            _rules.Clear();
+            _rules.AddRange(settings.Rules);
+            RefreshRules();
             ForegroundBox.SelectedIndex = (int)settings.OnForeground;
             MaximizedBox.SelectedIndex = (int)settings.OnMaximized;
             FullscreenBox.SelectedIndex = (int)settings.OnFullscreen;
@@ -103,16 +113,16 @@ namespace WallpaperEngine.Views
             DisplayBox.SelectedIndex = System.Array.IndexOf(DisplayActions, settings.OnDisplayOff);
             FullscreenAllCheckBox.IsChecked = settings.FullscreenAllMonitors;
             var transition = settings.GetTransitionOptions();
-            TransitionComboBox.ItemsSource = TransitionCatalog.All.Select(d => d.Name).ToArray();
-            TransitionComboBox.SelectedItem = transition.Name;
+            TransitionComboBox.ItemsSource = TransitionCatalog.All.Select(d => _english ? d.Kind.ToString() : d.Name).ToArray();
+            TransitionComboBox.SelectedIndex = Array.FindIndex(TransitionCatalog.All.ToArray(), d=>d.Name==transition.Name);
             TransitionDurationNumeric.Value = transition.DurationMs;
-            TransitionDirectionBox.ItemsSource = new[] { "Alapértelmezett", "Balra", "Jobbra", "Felfelé", "Lefelé", "Véletlenszerű" };
+            TransitionDirectionBox.ItemsSource = _english ? new[] { "Default", "Left", "Right", "Up", "Down", "Random" } : new[] { "Alapértelmezett", "Balra", "Jobbra", "Felfelé", "Lefelé", "Véletlenszerű" };
             TransitionDirectionBox.SelectedIndex = (int)transition.Direction;
             var selected = TransitionCatalog.NormalizeRandomEffects(transition.RandomEffects);
             foreach (var effect in TransitionCatalog.Effects)
                 RandomEffectsPanel.Children.Add(new CheckBox
                 {
-                    Content = effect.Name,
+                    Tag = effect.Name, Content = _english ? effect.Kind.ToString() : effect.Name,
                     IsChecked = selected.Contains(effect.Name)
                 });
             TransitionComboBox.SelectionChanged += (_, _) => UpdateTransitionControls();
@@ -120,11 +130,11 @@ namespace WallpaperEngine.Views
             CacheEnabledBox.IsChecked = settings.MediaCacheEnabled;
             CacheAutoBox.IsChecked = settings.MediaCacheAuto;
             CacheLimitNumeric.Value = CacheSizeAdvisor.ClampLimit(settings.MediaCacheLimitMiB);
-            SnapshotModeBox.ItemsSource = new[] {"Memóriában (kísérleti)", "Kompatibilitási mód (ideiglenes PNG)", "Azonnali váltás"};
+            SnapshotModeBox.ItemsSource = _english ? new[] { "In memory", "Compatibility (temporary PNG)", "Instant" } : new[] {"Memóriában (kísérleti)", "Kompatibilitási mód (ideiglenes PNG)", "Azonnali váltás"};
             SnapshotModeBox.SelectedIndex = (int)settings.VideoSnapshotMode;
             SnapshotResolutionBox.ItemsSource = SnapshotHeights.Select(h => h+"p").ToArray();
             SnapshotResolutionBox.SelectedIndex = Math.Max(0,Array.IndexOf(SnapshotHeights,settings.SnapshotMaxHeight));
-            ProfileBox.ItemsSource = Profiles.Select(Machine.Label).ToArray();
+            ProfileBox.ItemsSource = Profiles.Select(p=>_english?p.ToString():Machine.Label(p)).ToArray();
             ProfileBox.SelectedIndex = Array.IndexOf(Profiles, settings.Profile);
             ProfileBox.SelectionChanged += (_,_) => SelectProfile();
             CacheEnabledBox.PropertyChanged += (_,e) => { if(e.Property == CheckBox.IsCheckedProperty) Manual(); };
@@ -142,8 +152,10 @@ namespace WallpaperEngine.Views
                 UpdateCacheControls();
             };
             UpdateCacheControls();
-            Opened += async (_,_) => await ShowAdviceAsync();
-            Closed += (_,_) => { _closed=true; _advice?.Cancel(); };
+            LanguageChoice.SelectedIndex = settings.EnglishUI ? 1 : 0;
+            ThemeChoice.SelectedIndex = Math.Clamp(settings.UiTheme,0,2);
+            Loaded += async (_,_) => await ShowAdviceAsync();
+
         }
 
         private void Manual()
@@ -177,7 +189,7 @@ namespace WallpaperEngine.Views
         }
 
         private void UseAuto_Click(object? sender, RoutedEventArgs e) => ProfileBox.SelectedIndex = 0;
-        private void Cancel_Click(object? sender, RoutedEventArgs e) => Close();
+        private void Cancel_Click(object? sender, RoutedEventArgs e) => Finished?.Invoke();
         private async void Rescan_Click(object? sender, RoutedEventArgs e)
         {
             if (_mainVm != null) _machine = _mainVm.ScanMachine();
@@ -205,11 +217,25 @@ namespace WallpaperEngine.Views
                 _ => "A saját beállításaid maradnak érvényben. Lent külön módosíthatod a memóriát és a videóáttűnéseket."
             };
             ProfileInfo.Text = description;
+            if (_english)
+            {
+                Recommended.Text = $"Recommended • {suggested}";
+                Reason.Text = _machine.Battery ? "Battery or power saver active." : $"Free memory • {_machine.FreeMiB:N0} MiB";
+                MachineInfo.Text = $"{_machine.Threads} threads • {_machine.Displays} displays • {_machine.Height}p • {_machine.TotalMiB:N0} MiB RAM";
+                ProfileInfo.Text = _machine.Resolve(Choice) switch
+                {
+                    PerformanceProfile.Eco => "Minimal memory use. Video backgrounds switch instantly.",
+                    PerformanceProfile.Fast => "720p transition frames for frequent changes.",
+                    PerformanceProfile.Balanced => "1080p transitions for everyday use.",
+                    PerformanceProfile.Quality => "Sharper transitions use more memory.",
+                    _ => "Tune memory and transition quality manually."
+                };
+            }
             bool enabled = CacheEnabledBox.IsChecked == true;
             UpdateRetentionHint();
             CacheAutoBox.IsEnabled = enabled;
             ManualLimit.IsVisible = CacheLimitNumeric.IsEnabled = enabled && CacheAutoBox.IsChecked != true;
-            SnapshotHelp.Text = SnapshotModeBox.SelectedIndex switch
+            SnapshotHelp.Text = _english ? "Memory avoids temporary files. Use compatibility mode if transitions fail. Instant skips video effects." : SnapshotModeBox.SelectedIndex switch
             {
                 1 => "Ha a videóáttűnés gyakran kimarad, próbáld ezt. A program egy ideiglenes képet ír a lemezre, majd törli.",
                 2 => "Ha videó is van a váltásban, az effekt kimarad. Két kép között továbbra is használhatsz effektet.",
@@ -226,6 +252,15 @@ namespace WallpaperEngine.Views
                     "A kisebb fájlok kapnak elsőbbséget. A többit közvetlenül nyitjuk meg.";
             }
             else Coverage.Text = "";
+            if (_english)
+            {
+                Coverage.Text = enabled ? "Limits apply to compressed files. Large files can play directly." : "Files open directly.";
+                if (_folderAdvice is { } advice)
+                {
+                    FolderStatus.Text = $"{advice.MediaCount} files • {advice.MediaBytes/1048576d:N1} MiB";
+                    CacheAdviceText.Text = $"Recommended • {advice.RecommendedMiB} MiB";
+                }
+            }
         }
 
         private async Task ShowAdviceAsync()
@@ -255,7 +290,7 @@ namespace WallpaperEngine.Views
 
         private void UpdateTransitionControls()
         {
-            var definition = TransitionCatalog.Find(TransitionComboBox.SelectedItem as string);
+            var definition = SelectedEffect;
             TransitionDurationNumeric.IsEnabled = definition.Kind != TransitionKind.None;
             TransitionDirectionBox.IsEnabled = definition.Directional;
             RandomEffectsExpander.IsEnabled = definition.Kind == TransitionKind.Random;
@@ -273,11 +308,95 @@ namespace WallpaperEngine.Views
 
         private async void BrowseButton_Click(object? sender, RoutedEventArgs e)
         {
-            var folders = await StorageProvider.OpenFolderPickerAsync(
+            var folders = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(
                 new FolderPickerOpenOptions { Title = "Mappa kiválasztása" });
 
             if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
             { PathTextBox.Text = path; await ShowAdviceAsync(); }
+        }
+
+        private readonly System.Collections.Generic.List<ApplicationRule> _rules = new();
+        private static readonly string[] ActionsHu = { "Fut tovább", "Némítás", "Szünet", "Leállítás", "Leállítás és ürítés" };
+        private void RefreshRules()
+        {
+            RuleList.ItemsSource = _rules.Select(r => $"{(r.Enabled ? "" : "(Ki) ")}{r.Exe} • {ActionsHu[(int)r.Action]}" +
+                (r.HalfCache ? " • fél keret" : "")).ToArray();
+        }
+        private void AddRule_Click(object? sender, RoutedEventArgs e)
+        {
+            var rule = new ApplicationRule(RuleExe.Text?.Trim() ?? "", (PlaybackAction)RuleAction.SelectedIndex,
+                HalfCache.IsChecked == true, RuleEnabled.IsChecked == true);
+            if (!AppSettings.ValidRule(rule)) { RuleNotice.Text = "Adj meg egy programnevet .exe végződéssel."; return; }
+            int i = _rules.FindIndex(r => string.Equals(r.Exe, rule.Exe, StringComparison.OrdinalIgnoreCase));
+            if (i >= 0) _rules[i] = rule;
+            else if (_rules.Count < 64) _rules.Add(rule);
+            else { RuleNotice.Text = "Legfeljebb 64 szabály adható meg."; return; }
+            RefreshRules();
+            RuleNotice.Text = "A lista módosult. A mentéshez kattints a Mentés és alkalmazás gombra.";
+        }
+        private void RemoveRule_Click(object? sender, RoutedEventArgs e)
+        {
+            int i = RuleList.SelectedIndex;
+            if (i < 0 || i >= _rules.Count) return;
+            _rules.RemoveAt(i);
+            RefreshRules();
+            RuleNotice.Text = "A törlés mentéskor lép életbe.";
+        }
+        private void RuleSelected(object? sender, SelectionChangedEventArgs e)
+        {
+            int i = RuleList.SelectedIndex;
+            if (i < 0 || i >= _rules.Count) return;
+            var r = _rules[i];
+            RuleExe.Text = r.Exe;
+            RuleAction.SelectedIndex = (int)r.Action;
+            HalfCache.IsChecked = r.HalfCache;
+            RuleEnabled.IsChecked = r.Enabled;
+        }
+        private void RunningChanged(object? sender, SelectionChangedEventArgs e)
+        {
+            if (RunningApps.SelectedItem is string name) RuleExe.Text = name;
+        }
+        private bool _readingApps;
+        private async void RefreshApps_Click(object? sender, RoutedEventArgs e)
+        {
+            if (_readingApps || _closed) return;
+            _readingApps = true;
+            try
+            {
+                var names = await Task.Run(() =>
+                {
+                    var set = new System.Collections.Generic.SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var proc in System.Diagnostics.Process.GetProcesses())
+                    {
+                        using (proc)
+                        {
+                            try
+                            {
+                                if (proc.MainWindowHandle != IntPtr.Zero && proc.Id != Environment.ProcessId)
+                                    set.Add(proc.ProcessName + ".exe");
+                            }
+                            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }
+                        }
+                    }
+                    return set.ToArray();
+                });
+                if (!_closed) RunningApps.ItemsSource = names;
+            }
+            catch (Exception) { if (!_closed) RuleNotice.Text = "A lista nem elérhető. Írd be a fájlnevet."; }
+            finally { _readingApps = false; }
+        }
+        private async void BrowseApp_Click(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var files = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                {
+                    Title = "Program kiválasztása", AllowMultiple = false,
+                    FileTypeFilter = new[] { new FilePickerFileType("Program") { Patterns = new[] { "*.exe" } } }
+                });
+                if (!_closed && files.Count > 0) RuleExe.Text = files[0].Name;
+            }
+            catch (Exception) { if (!_closed) RuleNotice.Text = "Írd be a program fájlnevét."; }
         }
 
         private async void SaveButton_Click(object? sender, RoutedEventArgs e)
@@ -324,19 +443,23 @@ namespace WallpaperEngine.Views
                     draft.VideoSnapshotMode = Enum.IsDefined((SnapshotMode)SnapshotModeBox.SelectedIndex)
                         ? (SnapshotMode)SnapshotModeBox.SelectedIndex : SnapshotMode.Memory;
                     draft.SnapshotMaxHeight = SnapshotHeights[Math.Clamp(SnapshotResolutionBox.SelectedIndex,0,SnapshotHeights.Length-1)];
+                    draft.EnglishUI = LanguageChoice.SelectedIndex == 1;
+                    draft.UiTheme = ThemeChoice.SelectedIndex;
                     draft.FolderPath = path;
                     draft.IntervalSeconds = (int)(IntervalNumeric.Value ?? 60);
                     draft.Shuffle = ShuffleCheckBox.IsChecked == true;
                     draft.DifferentPerMonitor = PerMonitorCheckBox.IsChecked == true;
-                    draft.Transition = TransitionCatalog.Find(TransitionComboBox.SelectedItem as string).Name;
+                    draft.Transition = SelectedEffect.Name;
                     draft.TransitionDurationMs = TransitionCatalog.ClampDuration((int)(TransitionDurationNumeric.Value ?? 800));
                     draft.TransitionDirection = TransitionCatalog.NormalizeDirection((MotionDirection)TransitionDirectionBox.SelectedIndex);
                     draft.RandomTransitionEffects = TransitionCatalog.NormalizeRandomEffects(
                         RandomEffectsPanel.Children.OfType<CheckBox>().Where(box => box.IsChecked == true)
-                            .Select(box => box.Content as string ?? ""));
+                            .Select(box => box.Tag as string ?? ""));
                     draft.VideoDecoderMode = (DecodeMode)Math.Clamp(DecoderBox.SelectedIndex, 0, 2);
                     draft.Muted = MutedCheckBox.IsChecked == true;
                     draft.Retention = SelectedRetention;
+                    draft.AdaptiveEnabled = AdaptiveBox.SelectedIndex switch { 1 => true, 2 => false, _ => (bool?)null };
+                    draft.Rules = _rules.ToArray();
                     draft.OnForeground = (PlaybackAction)ForegroundBox.SelectedIndex;
                     draft.OnMaximized = (PlaybackAction)MaximizedBox.SelectedIndex;
                     draft.OnFullscreen = (PlaybackAction)FullscreenBox.SelectedIndex;
@@ -351,7 +474,7 @@ namespace WallpaperEngine.Views
                     }
                     if (_closed) return;
                 }
-                Close();
+                Finished?.Invoke();
             }
             finally
             {

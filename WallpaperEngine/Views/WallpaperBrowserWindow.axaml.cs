@@ -19,7 +19,7 @@ using WallpaperEngine.Services.Panels;
 
 namespace WallpaperEngine.Views;
 
-public partial class WallpaperBrowserWindow : Window
+public partial class WallpaperBrowserWindow : UserControl
 {
     private readonly PanelClient? _main;
     private WallpaperBrowserViewModel? _browser;
@@ -35,6 +35,11 @@ public partial class WallpaperBrowserWindow : Window
     public WallpaperBrowserWindow()
     {
         InitializeComponent();
+        SizeChanged+=(_,e)=>
+        {
+            OnlineLayout.Width=Math.Max(650,e.NewSize.Width-56);
+            OnlineLayout.Height=Math.Max(460,e.NewSize.Height-56);
+        };
     }
 
     // Window dimensions are logical units, screen work areas include pixel offsets.
@@ -44,23 +49,6 @@ public partial class WallpaperBrowserWindow : Window
         if (scale <= 0 || !double.IsFinite(scale)) scale = 1;
         return (Math.Clamp(Math.Floor(work.Width / scale) - 48, 1, 1120),
                 Math.Clamp(Math.Floor(work.Height / scale) - 80, 1, 750));
-    }
-
-    protected override void OnOpened(EventArgs e)
-    {
-        base.OnOpened(e);
-        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
-        if (screen == null || WindowState != Avalonia.Controls.WindowState.Normal) return;
-        var area = screen.WorkingArea;
-        if (area.Width <= 0 || area.Height <= 0) return;
-        var scale = screen.Scaling;
-        var (width, height) = FitBrowser(area, scale);
-        MinWidth = Math.Min(MinWidth, width);
-        MinHeight = Math.Min(MinHeight, height);
-        Width = width;
-        Height = height;
-        Position = new PixelPoint(area.X + Math.Max(0, (area.Width - (int)((width + 16) * scale)) / 2),
-                                  area.Y + Math.Max(0, (area.Height - (int)((height + 48) * scale)) / 2));
     }
 
     internal WallpaperBrowserWindow(PanelClient main) : this()
@@ -83,22 +71,24 @@ public partial class WallpaperBrowserWindow : Window
         ResultsList.SizeChanged += (_, _) => WakePreviews();
         PropertyChanged += (_, e) =>
         {
-            if (e.Property == WindowStateProperty || e.Property == IsVisibleProperty) WakePreviews();
+            if (e.Property == IsVisibleProperty) WakePreviews();
         };
-        Closed += (_, _) =>
-        {
+    }
+
+    internal void Shutdown()
+    {
             _previewTimer?.Stop();
             _browser?.StopPreviews();
             _closed = true;
             _operation?.Cancel();
             if (!_busy) _browser?.Dispose();
-        };
-        Activated += (_, _) =>
-        {
-            FolderText.Text = main.Settings.FolderPath;
-            UpdateControls();
-            WakePreviews();
-        };
+    }
+
+    internal void VisibilityChanged()
+    {
+        if (_closed) return;
+        FolderChanged();
+        WakePreviews();
     }
 
     internal Task PendingOperation => _operationDone?.Task ?? Task.CompletedTask;
@@ -148,7 +138,7 @@ public partial class WallpaperBrowserWindow : Window
 
     private void RefreshSourceBox()
     {
-        SourceBox.ItemsSource = new[] { "Minden aktív forrás" }
+        SourceBox.ItemsSource = new[] { _main?.Settings.EnglishUI==true ? "All enabled sources" : "Minden aktív forrás" }
             .Concat(_browser!.EnabledSources.Select(s => s.Name)).ToArray();
         SourceBox.SelectedIndex = 0;
     }
@@ -156,7 +146,7 @@ public partial class WallpaperBrowserWindow : Window
     public async Task CloseAndDrainAsync()
     {
         var task = _operationDone?.Task;
-        Close();
+        Shutdown();
         if (task != null) await task;
     }
 
@@ -194,7 +184,7 @@ public partial class WallpaperBrowserWindow : Window
         bool waitingForLayout = false;
         if (!_busy)
         {
-            if (!IsVisible || WindowState == Avalonia.Controls.WindowState.Minimized)
+            if (!IsVisible || (TopLevel.GetTopLevel(this) as Window)?.WindowState == Avalonia.Controls.WindowState.Minimized)
                 _browser.UpdateViewport(Array.Empty<WallpaperCard>());
             else if (_browser.Cards.Count > 0)
             {

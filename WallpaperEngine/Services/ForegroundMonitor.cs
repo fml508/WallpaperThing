@@ -29,16 +29,50 @@ namespace WallpaperEngine.Services
         // Masik program van-e eloterben (nem az asztal, talca vagy a sajat ablakunk)
         public static bool IsProgramInForeground() => IsProgram(GetForegroundWindow());
 
+        [DllImport("shell32.dll")]
+        private static extern int SHQueryUserNotificationState(out int state);
+        // QUNS_RUNNING_D3D_FULL_SCREEN is a system-wide hint. Associate it only
+        // with a foreground window covering a display, never with shell menus.
+        internal static bool Direct3DHint(IntPtr active) =>
+            active != IntPtr.Zero && SHQueryUserNotificationState(out int state) == 0 && state == 3;
+
+        private static uint _lastPid;
+        private static long _expires;
+        private static string? _exe;
+        internal static IntPtr Active(out string? exe, bool resolve)
+        {
+            exe = null;
+            var hwnd = GetForegroundWindow();
+            if (!IsProgram(hwnd)) return IntPtr.Zero;
+            if (!resolve) return hwnd;
+            GetWindowThreadProcessId(hwnd, out uint pid);
+            long now = Environment.TickCount64;
+            if (pid != _lastPid || now >= _expires)
+            {
+                _lastPid = pid;
+                _expires = now + 5000;
+                _exe = null;
+                try
+                {
+                    using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+                    _exe = p.ProcessName + ".exe";
+                }
+                catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }
+            }
+            exe = _exe;
+            return hwnd;
+        }
+
         // A single enumeration serves every monitor. Buffers belong to the UI thread.
-        public static void ScanAll(PixelRect[] screens, (bool Maximized, bool Fullscreen)[] states)
+        public static void ScanAll(PixelRect[] screens, (bool Maximized, bool Fullscreen)[] states, IntPtr excluded = default, IntPtr game = default)
         {
             Array.Clear(states);
             if (screens.Length == 0) return;
             EnumWindows((hWnd, _) =>
             {
-                if (!IsProgram(hWnd) || !GetWindowRect(hWnd, out Rect r)) return true;
+                if (hWnd == excluded || !IsProgram(hWnd) || !GetWindowRect(hWnd, out Rect r)) return true;
                 if ((GetWindowLong(hWnd, -20) & 0x080000A0) != 0) return true;
-                bool maximized = IsZoomed(hWnd) &&
+                bool maximized = hWnd != game && IsZoomed(hWnd) &&
                     (GetWindowLong(hWnd, -16) & 0x00C00000) == 0x00C00000;
                 bool more = false;
                 for (int i = 0; i < screens.Length; i++)

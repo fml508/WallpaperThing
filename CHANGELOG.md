@@ -6,6 +6,16 @@
 
 ## English
 
+### 3.0.0
+- Bring tray shortcuts into one on-demand window with compact navigation and keyboard shortcuts.
+- Add local filename search, image and video selection, and a transition preview using sample images.
+- Add theme and language settings, pause diagnostic polling off-page and adapt panel tests.
+
+### 2.9.0
+- Add optional CPU, decoder, memory and power monitoring with staged cache limits, preload suspension and transition frame limits.
+- Add foreground EXE rules, a Direct3D fullscreen hint and rule diagnostics. Keep active cache readers valid.
+- Add a virtual-day policy test and temporary cache budget checks.
+
 ### 2.8.1
 - In memory mode, prepare the incoming video frame before starting native playback. Release the temporary decoder before copying its output. Release scratch buffers larger than 4 MiB after capture.
 - Use one decoding thread for frame extraction and request two for software playback. Stop a successfully frozen video before decoding the next still.
@@ -130,6 +140,16 @@
 ---
 
 ## Magyar
+
+### 3.0.0
+- A tálca parancsai közös ablakot nyitnak, kis méretben összecsukott navigációval és gyorsbillentyűkkel.
+- Keresés helyi fájlnevek között, képek és videók kiválasztása, átmeneti előnézet mintaképekkel.
+- Téma- és nyelvválasztás, a nem látható diagnosztikai oldal lekérdezéseinek leállítása és frissített felülettesztek.
+
+### 2.9.0
+- Opcionális CPU-, videódekóder-, memória- és energiafigyelés, lépcsőzetes gyorsítótárkeret, előtöltési szünet és átmeneti felbontáskorlát.
+- Előtérben lévő EXE-k szabályai, teljes képernyős Direct3D-jelzés és szabálydiagnosztika. Az aktív olvasók érvényesek maradnak.
+- Virtuális egynapos szabályteszt és ideiglenes gyorsítótárkeret ellenőrzése.
 
 ### 2.8.1
 - Memória módban a következő videó átmeneti képkockája a natív lejátszás indítása előtt készül el. A segédlejátszó még a másolás előtt felszabadul. A 4 MiB-nál nagyobb átmeneti puffer a képkockakérés végén felszabadul.

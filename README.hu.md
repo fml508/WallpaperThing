@@ -7,7 +7,21 @@
 
 A program képeket és videókat állít be asztali háttérként, és a megadott időközönként váltogatja őket. Többplatformos fejlesztőeszközökkel készült, de jelenleg **kizárólag Windowson** fut.
 
-**Jelenlegi fejlesztési verzió:** v2.8.1 (Windows EXE-verzió: 2.8.1.0)
+**Jelenlegi fejlesztési verzió:** v3.0.0 (Windows EXE-verzió: 3.0.0.0)
+
+### Egyablakos kezelőfelület
+
+A tálcaikon menüjében a **WallpaperThing** a kezdőlapot nyitja. A többi parancs ugyanabban az ablakban a megfelelő oldalra vált. A kezelőfelület külön folyamatban fut. Az ablak bezárása után a háttér tovább működik.
+
+A **Ctrl + 1–6** sorrendben a kezdőlapot, a helyi médiatárat, az online háttereket, az effekteket, a teljesítményt és a beállításokat nyitja. Kis ablakban felül válthatsz oldalt. A **Ctrl + F** a helyi fájlnevek között keres. A kijelölt média a következő ütemezett váltásig jelenik meg, a lejátszási szabályok figyelembevételével.
+
+Az effekteket két mintaképpel próbálhatod ki. Az Effektek és a Beállítások közös tervezetet használ. A Mentés és alkalmazás mindkét oldal változtatásait menti, a Mégse mindkettőt elveti. A világos, sötét és rendszerkövető téma, valamint a magyar és angol felület a Beállításokban választható. Egyes állapotüzenetek és a tálca menüje magyarul maradnak.
+
+### Terhelés és alkalmazásszabályok
+
+A Beállításokban a **Profil szerint** lehetőség az automatikus profilnál kapcsolja be a figyelést. Tartós terhelés, alacsony szabad RAM vagy akkumulátoros üzem esetén szünetel az előtöltés és a videós átmenetek felbontása legfeljebb 720p. A gyorsítótár kerete memóriahiánynál lépcsőzetesen csökken, majd helyreáll. A korábbi vészvédelem mindig működik.
+
+Válassz futó programot vagy EXE-fájlt, állítsd be a műveletet, add hozzá a listához, majd ments. A szabály az azonos nevű programokra vonatkozik. Az előtérben lévő ablakra felülírja az általános és a teljes képernyős műveletet. A többi ablak, a kijelző alvása, a kézi szünet és a hang szabálya érvényben marad. A keret felezése közös minden kijelzőn. A Windows Direct3D-jelzése kiegészíti az ablakméret szerinti felismerést.
 
 ### Videódekódolás
 
@@ -31,7 +45,7 @@ Frissítéskor a korábbi beállítások az **Egyéni** profilban maradnak meg. 
 
 A beállításokhoz kattints jobb gombbal a tálcaikonra. Az előtérszabály kihagyja a felismert értesítési paneleket és menüiket. A teljes képernyőre, a nagy méretű ablakokra, a hangra és a kijelzőre vonatkozó szabályok továbbra is működnek. A teljesítményablakban először összefoglalót látsz. Az összes számlálót a **Részletes diagnosztika** alatt találod.
 
-### Funkciók (v2.8.1)
+### Funkciók (v3.0.0)
 
 Memória módban a bejövő képkocka a lejátszás előtt készül el. A 4 MiB-os nyugalmi korlát csak a képkockák átmeneti pufferére vonatkozik. A médiagyorsítótár külön keretet használ.
 

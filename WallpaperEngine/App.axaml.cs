@@ -54,6 +54,7 @@ namespace WallpaperEngine
         private PanelHost? _panels;
         private void Performance_Clicked(object? sender, System.EventArgs e) => _panels?.Open(Panel.Performance);
         private void WallpaperBrowser_Clicked(object? sender, System.EventArgs e) => _panels?.Open(Panel.Browser);
+        private void Home_Clicked(object? sender, System.EventArgs e) => _panels?.Open(Panel.Home);
         private void Settings_Clicked(object? sender, System.EventArgs e) => _panels?.Open(Panel.Settings);
 
         private void Next_Clicked(object? sender, System.EventArgs e)

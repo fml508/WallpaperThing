@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../WallpaperEngine/Services/Transitions/TransitionOptions.cs" Link="TransitionOptions.cs" />
+    <Compile Include="../../WallpaperEngine/Services/AppSettings.cs" Link="AppSettings.cs" />
+    <Compile Include="../../WallpaperEngine/Services/Caching/StopPolicy.cs" Link="StopPolicy.cs" />
+    <Compile Include="../../WallpaperEngine/Services/Caching/CacheSizeAdvisor.cs" Link="CacheSizeAdvisor.cs" />
+    <Compile Include="../../WallpaperEngine/Services/Log.cs" Link="Log.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../WallpaperEngine/Services/Performance/PerformanceProfiles.cs" Link="PerformanceProfiles.cs" />
+    <Compile Include="../../WallpaperEngine/Services/ForegroundRules.cs" Link="ForegroundRules.cs" />
+    <Compile Include="../../WallpaperEngine/Services/Performance/AdaptivePolicy.cs" Link="AdaptivePolicy.cs" />
+    <Compile Include="../../WallpaperEngine/Services/Caching/MediaRamCache.cs" Link="MediaRamCache.cs" />
+  </ItemGroup>
+</Project>
