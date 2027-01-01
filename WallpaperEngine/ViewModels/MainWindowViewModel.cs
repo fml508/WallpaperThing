@@ -87,6 +87,7 @@ namespace WallpaperEngine.ViewModels
                 "--no-snapshot-preview"
             );
 
+            _libVlc.Log += VideoDecoder.Observe;
             if (OperatingSystem.IsWindows())
                 DisplayState.Watch();
             _timer.Tick += (_, _) => Next(force: false);
@@ -121,6 +122,7 @@ namespace WallpaperEngine.ViewModels
         public void Start()
         {
             if (_shuttingDown || _rebuilding) return;
+            VideoDecoder.Requested = Settings.VideoDecoderMode;
             long priorLimit = MediaCache.Stats.LimitBytes;
             MediaCache.Configure(Settings.MediaCacheEnabled, Settings.MediaCacheLimitMiB);
             if (Settings.VideoSnapshotMode != SnapshotMode.Memory) MemoryFrameProvider.Trim(true);
@@ -160,7 +162,7 @@ namespace WallpaperEngine.ViewModels
                 // Csak az elso ablak kap hangot, kulonben tobb monitoron visszhangozna
                 _windows[i].ConfigureStorage(Settings.VideoSnapshotMode, Settings.SnapshotMaxHeight);
                 if (force || !_windows[i].SlideshowBlocked)
-                    _windows[i].ShowMedia(file, options, i == 0 && !Settings.Muted);
+                    _windows[i].ShowMedia(file, options, i == 0 && !Settings.Muted, Settings.VideoDecoderMode);
             }
             if (!_allStopped && !IsPaused && _windows.Any(w => !w.SlideshowBlocked))
                 MediaCache.Preload(_files, start + Step >= _files.Length ? 0 : start + Step, Step);
@@ -307,6 +309,7 @@ namespace WallpaperEngine.ViewModels
             await CloseWindowsAsync();
             _probe.Close();
             MemoryFrameProvider.Trim(true);
+            _libVlc.Log -= VideoDecoder.Observe;
             _libVlc.Dispose();
             MediaCache.Clear();
             if (OperatingSystem.IsWindows())

@@ -75,6 +75,9 @@
         <NumericUpDown Name="IntervalNumeric" Minimum="1" Maximum="86400" FormatString="0"/>
         <CheckBox Name="ShuffleCheckBox" Content="Véletlenszerű sorrend"/>
         <CheckBox Name="PerMonitorCheckBox" Content="Minden monitoron másik háttér"/>
+        <TextBlock Text="Videódekódolás"/>
+        <ComboBox Name="DecoderBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Videódekódolás"/>
+        <TextBlock Name="DecoderHelp" TextWrapping="Wrap" Opacity="0.85"/>
         <CheckBox Name="MutedCheckBox" Content="Videó némítása"/>
         <CheckBox Name="AutoStartCheckBox" Content="Indítás a Windowszal"/>
         <Expander Header="Átmenetek és effektek" HorizontalAlignment="Stretch">

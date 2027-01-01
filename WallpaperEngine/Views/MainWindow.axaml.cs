@@ -33,13 +33,16 @@ namespace WallpaperEngine.Views
         private volatile SnapshotMode _snapshotMode = SnapshotMode.Memory;
         private volatile int _snapshotHeight = 1080;
         private Stream? _mediaStream;
-        private StreamMediaInput? _mediaInput;
+        private CacheVideoInput? _mediaInput;
         private Task _videoQueue = Task.CompletedTask;
         private CancellationTokenSource? _load;
         private IntPtr _hwnd;
         private IntPtr _videoHwnd;
         private bool _attached;
         private string? _file;
+        // Accessed only from the serial video queue.
+        private bool _canRetrySoftware;
+        private DecodeMode _decoder;
         private bool _audio;
         private bool _released;
         private bool _closing;
@@ -78,7 +81,6 @@ namespace WallpaperEngine.Views
             _libVlc = libVlc;
             _player = new MediaPlayer(libVlc)
             {
-                EnableHardwareDecoding = true,
                 EnableKeyInput = false,
                 EnableMouseInput = false,
                 CropGeometry = $"{screen.Bounds.Width}:{screen.Bounds.Height}"
@@ -119,9 +121,10 @@ namespace WallpaperEngine.Views
             _snapshotHeight = maxHeight is 480 or 720 or 1080 or 1440 or 2160 ? maxHeight : 1080;
         }
 
-        public void ShowMedia(string file, TransitionOptions transition, bool audio)
+        public void ShowMedia(string file, TransitionOptions transition, bool audio, DecodeMode decoder = DecodeMode.Automatic)
         {
-            if (_closing || (file == _file && audio == _audio)) return;
+            if (_closing || (file == _file && audio == _audio && _decoder == decoder)) return;
+            _decoder = decoder;
             if (file == _file && !MainWindowViewModel.IsVideo(file))
             {
                 _audio = audio;
@@ -150,6 +153,7 @@ namespace WallpaperEngine.Views
             _load = operation;
             var ct = operation.Token;
             var audio = _audio;
+            var decoder = _decoder;
             var effect = _snapshotMode == SnapshotMode.Disabled &&
                 (MainWindowViewModel.IsVideo(file) || VideoLayer.IsVisible)
                 ? null : TransitionRegistry.Create(transition);
@@ -164,7 +168,7 @@ namespace WallpaperEngine.Views
                     {
                         // First load, audio setting change, resume, or explicitly no effect.
                         if (!await ShowNativeSurfaceAsync(ct)) return;
-                        bool played = await QueueVideo(() => StartVideo(file, audio, ct));
+                        bool played = await QueueVideo(() => StartVideo(file, audio, decoder, ct));
                         if (played && Current(ct)) ClearImages();
                         else if (Current(ct))
                         {
@@ -183,7 +187,7 @@ namespace WallpaperEngine.Views
                         {
                             // Capturing unsupported: fall back to the original native switch.
                             if (!await ShowNativeSurfaceAsync(ct)) return;
-                            if (!await QueueVideo(() => StartVideo(file, audio, ct)) && Current(ct))
+                            if (!await QueueVideo(() => StartVideo(file, audio, decoder, ct)) && Current(ct))
                             {
                                 VideoLayer.IsVisible = false;
                                 Enqueue(StopForImage);
@@ -196,7 +200,7 @@ namespace WallpaperEngine.Views
                             // Playback uses the same HWND player. Memory capture has a temporary decoder.
                             var prepared = await QueueVideoAsync(async () =>
                             {
-                                if (!StartVideo(file, audio, ct)) return (false, (Bitmap?)null);
+                                if (!StartVideo(file, audio, decoder, ct)) return (false, (Bitmap?)null);
                                 Bitmap? frame = await CaptureVideoAsync(waitForOutput: true, ct)
                                     .ConfigureAwait(false);
                                 if (frame != null && !ct.IsCancellationRequested)
@@ -226,7 +230,7 @@ namespace WallpaperEngine.Views
                                 // an invisible decoder playing after a failed preparation.
                                 Log.Write("Videóátmenet: rejtett előkészítés sikertelen; közvetlen váltás.");
                                 if (!await ShowNativeSurfaceAsync(ct)) return;
-                                bool played = await QueueVideo(() => StartVideo(file, audio, ct));
+                                bool played = await QueueVideo(() => StartVideo(file, audio, decoder, ct));
                                 if (!Current(ct)) return;
                                 if (played) ClearImages();
                                 else
@@ -482,11 +486,22 @@ namespace WallpaperEngine.Views
             _lastStatePoll = Environment.TickCount64;
             _statePending = false;
             bool pause = _action == PlaybackAction.Pause;
+            var token = _load?.Token ?? CancellationToken.None;
+            var sound = _audio;
             bool mute = forceMute || !_audio || _action == PlaybackAction.Mute;
             Enqueue(() =>
             {
                 if (_player == null) return;
                 var state = _player.State;
+                if (!forceMute && state == VLCState.Error && _canRetrySoftware && _playing is { } path &&
+                    !token.IsCancellationRequested)
+                {
+                    _canRetrySoftware = false;
+                    VideoDecoder.Retrying();
+                    StartVideo(path, sound, DecodeMode.Software, token);
+                    _statePending = true;
+                    return;
+                }
                 if (state is not (VLCState.Playing or VLCState.Paused))
                 {
                     _statePending = true;
@@ -604,7 +619,7 @@ namespace WallpaperEngine.Views
             bitmap?.Dispose();
         }
 
-        private bool StartVideo(string file, bool audio, CancellationToken ct)
+        private bool StartVideo(string file, bool audio, DecodeMode decoder, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             if (_player == null || _libVlc == null ||
@@ -618,17 +633,20 @@ namespace WallpaperEngine.Views
             StopNative();
             ct.ThrowIfCancellationRequested();
             if (_player.Hwnd == IntPtr.Zero || !DesktopHost.IsWindow(_player.Hwnd)) return false;
+            _canRetrySoftware = decoder != DecodeMode.Software;
             _playing = file;
             _savedTime = Math.Max(0, startAt);
             _seekTo = _savedTime;
             bool PlayMedia(Media media)
             {
+                media.AddOption(VideoDecoder.Option(decoder));
                 media.AddOption(":input-repeat=65535");
                 if (!audio) media.AddOption(":no-audio");
                 if (file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
                     media.AddOption(":demux=avformat");
                 _player.Mute = true;
                 bool ok = _player.Play(media);
+                if (ok) VideoDecoder.Started(_mediaInput != null);
                 _player.Mute = true;
                 return ok;
             }
@@ -638,7 +656,7 @@ namespace WallpaperEngine.Views
                 ct.ThrowIfCancellationRequested();
                 if (_mediaStream != null)
                 {
-                    _mediaInput = new StreamMediaInput(_mediaStream);
+                    _mediaInput = new CacheVideoInput(_mediaStream);
                     using var media = new Media(_libVlc, _mediaInput);
                     if (PlayMedia(media)) return true;
                     StopNative();
@@ -647,6 +665,12 @@ namespace WallpaperEngine.Views
                 using var direct = new Media(_libVlc, file, FromType.FromPath);
                 if (PlayMedia(direct)) return true;
                 StopNative();
+                if (_canRetrySoftware && !ct.IsCancellationRequested)
+                {
+                    _canRetrySoftware = false;
+                    VideoDecoder.Retrying();
+                    return StartVideo(file, audio, DecodeMode.Software, ct);
+                }
                 Log.Write($"A lejatszas nem indult el: {file}");
                 return false;
             }

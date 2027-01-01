@@ -8,6 +8,7 @@ using WallpaperEngine.Services.Caching;
 using WallpaperEngine.Services.Transitions;
 using WallpaperEngine.Views;
 
+DecoderChecks.Run();
 int rounds = args.Length == 0 ? 100 : Math.Clamp(int.Parse(args[0]), 10, 10000);
 bool allFades = args.Contains("--fade");
 AppBuilder.Configure<Application>().UseSkia()

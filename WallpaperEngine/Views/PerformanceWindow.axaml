@@ -30,6 +30,9 @@
             <TextBlock Name="SimpleFrames" TextWrapping="Wrap"/>
             <Expander Name="Details" Header="Részletes diagnosztika" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="10">
+            <TextBlock Name="DecoderText" TextWrapping="Wrap"/>
+            <TextBlock Name="GpuText" TextWrapping="Wrap"/>
+            <TextBlock Classes="note" Text="A VLC utolsó GPU-jelzése bármelyik monitorhoz tartozhat. A gondolatjel hiányzó mérés. A 0% pillanatnyi érték."/> 
             <TextBlock Name="ProcessText" TextWrapping="Wrap"/>
             <TextBlock Text="Memória" FontWeight="SemiBold"/>
             <TextBlock Name="MemoryText" TextWrapping="Wrap"/>

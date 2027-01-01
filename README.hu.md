@@ -7,7 +7,13 @@
 
 A program képeket és videókat állít be asztali háttérként, és a megadott időközönként váltogatja őket. Többplatformos fejlesztőeszközökkel készült, de jelenleg **kizárólag Windowson** fut.
 
-**Jelenlegi fejlesztési verzió:** v2.7.0 (Windows EXE-verzió: 2.7.0.0)
+**Jelenlegi fejlesztési verzió:** v2.7.1 (Windows EXE-verzió: 2.7.1.0)
+
+### Videódekódolás
+
+A Beállítások → Lejátszás alatt hagyd az **Automatikus** módot, ha jól működik a videó. A **Hardveres** mód a D3D11VA, majd a DXVA2 gyorsítást részesíti előnyben. Hibás vagy fekete képnél próbáld a **Szoftveres** módot. A CPU-terhelés nőhet. A beállítás a mentéssel érvényesül, az aktuális videó újraindulhat. Az átmeneti képkocka külön készül.
+
+A részletes diagnosztika a kért mód mellett az utolsó hardveres VLC-jelzést is mutatja az összes kijelzőre együtt. Ez korábbi videóhoz is tartozhat. A GPU-számlálók a folyamathoz tartoznak, hiányzó adatnál gondolatjel látható. A megosztott GPU-memóriát ne add hozzá a RAM-hoz.
 
 ### Első lépések
 
@@ -25,7 +31,7 @@ Frissítéskor a korábbi beállítások az **Egyéni** profilban maradnak meg. 
 
 A beállításokhoz kattints jobb gombbal a tálcaikonra. Az előtérszabály kihagyja a felismert értesítési paneleket és menüiket. A teljes képernyőre, a nagy méretű ablakokra, a hangra és a kijelzőre vonatkozó szabályok továbbra is működnek. A teljesítményablakban először összefoglalót látsz. Az összes számlálót a **Részletes diagnosztika** alatt találod.
 
-### Funkciók (v2.7.0)
+### Funkciók (v2.7.1)
 - Ha a gyűjtemény nem fér el, a cache a kisebb fájlokat részesíti előnyben. A többit a program közvetlenül nyitja meg. A következő háttér előtöltése a háttérben fut. Az előtöltés külön számlálót kapott, a találati arány csak a cache-ben keresett elemekre vonatkozik. A 8 MiB-nál nagyobb fájl lejátszásához nem kell megvárni a teljes cache-betöltést.
 - Az ajánlás 10% ráhagyással, 64 MiB-os lépésekben számol, legalább 128 MiB és legfeljebb 8 GiB közötti kerettel, a szabad memória negyedéig. 1 GiB-nál kevesebb szabad RAM esetén az ajánlás nulla. A mentett keret újraszámításához mentsd újra az automatikus beállítást.
 - A natív RAM-cache ürítésekor a használaton kívüli blokkok azonnal felszabadulnak. A nyitott fájlok adatai az utolsó olvasó bezárásáig megmaradnak. A beállított korlát a tárolt médiaadatokra vonatkozik. A diagnosztika külön jelzi a teljes és privát munkakészletet, a privát lekötést és a .NET-halom töredezettségét. Az utolsó GC adatai eltérhetnek az aktuális becsléstől.

@@ -14,6 +14,7 @@ public partial class PerformanceWindow : Window
     private readonly MediaRamCache? _cache;
     private readonly DispatcherTimer _timer=new(){Interval=TimeSpan.FromSeconds(1)};
     private Process? _process;
+    private readonly GpuMeter _gpu = new();
     private IoTotals? _previous;
     private long _last;
     private TimeSpan _cpu;
@@ -24,7 +25,7 @@ public partial class PerformanceWindow : Window
         _timer.Tick+=(_,_)=>Refresh();
         Opened+=(_,_)=>{_process=Process.GetCurrentProcess(); Refresh();_timer.Start();};
         Details.PropertyChanged+=(_,e)=> { if(e.Property==Expander.IsExpandedProperty && Details.IsExpanded) Refresh(); };
-        Closed+=(_,_)=>{ _timer.Stop(); _process?.Dispose(); _process=null; };
+        Closed+=(_,_)=>{ _timer.Stop(); _gpu.Dispose(); _process?.Dispose(); _process=null; };
     }
     private static double MiB(long bytes)=>bytes/1048576d;
     private void Refresh()
@@ -65,6 +66,8 @@ public partial class PerformanceWindow : Window
             _last=now; _cpu=cpu; _previous=io;
             return;
         }
+        DecoderText.Text = $"Kért videómód: {VideoDecoder.Label(VideoDecoder.Requested)}\nUtolsó VLC hardveres jelzés: {VideoDecoder.Last} • Összesen: {VideoDecoder.HardwareReports}\nSzoftveres újrapróbálkozások: {VideoDecoder.SoftwareRetries}";
+        GpuText.Text = _gpu.Poll().ToString();
         string rate=io is {} current && _previous is {} old && current.Read>=old.Read && current.Written>=old.Written
             ? $"Olvasás: {(current.Read-old.Read)/1048576d/seconds:F2} MiB/s | Írás: {(current.Written-old.Written)/1048576d/seconds:F2} MiB/s"
             : "Olvasás/írás: —";

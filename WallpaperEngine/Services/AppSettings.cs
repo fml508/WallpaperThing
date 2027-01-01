@@ -8,6 +8,7 @@ using WallpaperEngine.Services.Transitions;
 namespace WallpaperEngine.Services
 {
     // Novekvo szigorusag: tobb feltetel eseten a legnagyobb ervenyes
+    public enum DecodeMode { Automatic, Hardware, Software }
     public enum PlaybackAction { Run, Mute, Pause, Stop, StopAndClear }
 
     public class AppSettings
@@ -38,6 +39,7 @@ namespace WallpaperEngine.Services
         public int MediaCacheLimitMiB { get; set; } = 1024;
         public SnapshotMode VideoSnapshotMode { get; set; } = SnapshotMode.Memory;
         public int SnapshotMaxHeight { get; set; } = 1080;
+        public DecodeMode VideoDecoderMode { get; set; }
         public bool Muted { get; set; } = true;
         public CacheRetention Retention { get; set; } = CacheRetention.Automatic;
         public PlaybackAction OnForeground { get; set; } = PlaybackAction.Stop;
@@ -88,6 +90,7 @@ namespace WallpaperEngine.Services
                         settings.RandomTransitionEffects = TransitionCatalog.NormalizeRandomEffects(settings.RandomTransitionEffects);
                     settings.MediaCacheLimitMiB = settings.MediaCacheAuto && settings.MediaCacheLimitMiB == 0
                         ? 0 : CacheSizeAdvisor.ClampLimit(settings.MediaCacheLimitMiB);
+                    if (!Enum.IsDefined(settings.VideoDecoderMode)) settings.VideoDecoderMode = DecodeMode.Automatic;
                     if (!Enum.IsDefined(settings.VideoSnapshotMode)) settings.VideoSnapshotMode = SnapshotMode.Memory;
                     if (settings.SnapshotMaxHeight is not (480 or 720 or 1080 or 1440 or 2160)) settings.SnapshotMaxHeight = 1080;
                     if (!Enum.IsDefined(settings.Profile)) settings.Profile = PerformanceProfile.Custom;

@@ -6,6 +6,11 @@
 
 ## English
 
+### 2.7.1
+- Choose automatic, GPU-preferred (D3D11VA then DXVA2), or software playback. The main player can retry in software on a playback error. Transition capture remains separate.
+- Read cached video into the VLC destination buffer. Show VLC hardware reports, software retries and available Windows GPU counters in detailed diagnostics.
+- Test decoder options, process filtering, reads, seeks and cache eviction with an active reader.
+
 ### 2.7.0
 - Separate stopping playback from clearing the shared media cache. Support automatic retention, no timer, immediate release or a 1, 5, 15 or 30 minute delay. An explicit clear takes effect once every monitor has stopped.
 - Cancel preload on stop, reclaim idle entries gradually under memory pressure and protect open readers until they close.
@@ -115,6 +120,11 @@
 ---
 
 ## Magyar
+
+### 2.7.1
+- A videólejátszás automatikus, GPU-t előnyben részesítő (D3D11VA, majd DXVA2) vagy szoftveres lehet. Lejátszási hiba esetén a fő lejátszó szoftveresen is újrapróbálkozhat. Az átmeneti képkockák külön készülnek.
+- A gyorsítótárazott videó közvetlenül a VLC célpufferébe olvasható. A részletes diagnosztika mutatja a VLC hardveres jelzéseit, a szoftveres újrapróbálkozásokat és az elérhető Windows GPU-számlálókat.
+- Új tesztek ellenőrzik a dekóderbeállításokat, a folyamatszűrést, az olvasást, a pozicionálást és az aktív olvasó melletti cache-ürítést.
 
 ### 2.7.0
 - A lejátszás leállítása és a közös médiatár ürítése külön választható. A megőrzés lehet automatikus, időkorlát nélküli, azonnali ürítés vagy 1, 5, 15, illetve 30 perc. A külön kért azonnali ürítés az utolsó háttér leállásakor lép életbe.

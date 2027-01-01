@@ -6,7 +6,13 @@
 ## Wallpaper Program
 This program sets pictures and videos as your desktop background and changes them at a given interval. It is built with cross-platform tools, but currently runs on **Windows only**.
 
-**Current development version:** v2.7.0 (Windows executable version: 2.7.0.0)
+**Current development version:** v2.7.1 (Windows executable version: 2.7.1.0)
+
+### Video decoding
+
+In Settings → Playback, leave **Automatic** selected for normal playback. **Hardware preferred** tries D3D11VA and then DXVA2. Try **Software** for black frames or visual glitches. This may increase CPU use. Saving applies the choice and may restart the current video. Transition frames are captured separately.
+
+Detailed diagnostics show the requested mode and the last VLC hardware report across all displays. It may refer to a previous video. GPU counters are per process. A dash means unavailable. Shared GPU memory can overlap system RAM.
 
 ### Getting started
 
@@ -24,7 +30,7 @@ Upgrades keep your previous settings under **Egyéni**. Choose **Automatikus** t
 
 Right-click the tray icon for settings. The foreground rule skips recognized notification-area panels and their menus. Full-screen, maximized, audio and display rules still apply. The performance window shows a summary first. Expand **Részletes diagnosztika** for all counters.
 
-### Features (v2.7.0)
+### Features (v2.7.1)
 - If the library exceeds the cache budget, smaller files take priority and the rest play directly. The next wallpaper loads in the background. Prefetches have their own counter and the hit rate covers cache lookups only. Files over 8 MiB can start playing without waiting for a full cache fill.
 - Automatic sizing adds 10% headroom and rounds up in 64 MiB steps within 128 MiB to 8 GiB, capped at a quarter of available memory. With less than 1 GiB free, the recommendation is zero. Save automatic settings again to recalculate the stored limit.
 - Clearing the native RAM cache frees idle blocks immediately. Active blocks stay valid until their last reader closes. The limit covers cached media bytes. Diagnostics distinguish total and private working set, private commit and managed heap fragmentation. The last GC snapshot can differ from the current estimate.

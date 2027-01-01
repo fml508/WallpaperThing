@@ -83,6 +83,14 @@ namespace WallpaperEngine.Views
             IntervalNumeric.Value = settings.IntervalSeconds;
             ShuffleCheckBox.IsChecked = settings.Shuffle;
             PerMonitorCheckBox.IsChecked = settings.DifferentPerMonitor;
+            DecoderBox.ItemsSource = new[] { "Automatikus (ajánlott)", "Hardveres (GPU előnyben)", "Szoftveres (CPU)" };
+            DecoderBox.SelectionChanged += (_, _) => DecoderHelp.Text = DecoderBox.SelectedIndex switch
+            {
+                1 => "Először a videokártyát próbálja használni (D3D11VA, DXVA2). Ha a gyorsítás nem elérhető, a VLC szoftveresen is dekódolhat.",
+                2 => "Próbáld ki fekete kép vagy villódzás esetén. A processzor terhelése nőhet. A megjelenítés továbbra is használhatja a GPU-t.",
+                _ => "A VLC választ a géped és a videó alapján. Az átmeneti állóképek külön készülnek. Mentéskor az aktuális videó újraindulhat."
+            };
+            DecoderBox.SelectedIndex = Enum.IsDefined(settings.VideoDecoderMode) ? (int)settings.VideoDecoderMode : 0;
             MutedCheckBox.IsChecked = settings.Muted;
             RetentionBox.ItemsSource = RetentionChoices.Select(c => c.Label).ToArray();
             RetentionBox.SelectedIndex = Math.Max(0, Array.FindIndex(RetentionChoices, c => c.Value == settings.Retention));
@@ -325,6 +333,7 @@ namespace WallpaperEngine.Views
                     draft.RandomTransitionEffects = TransitionCatalog.NormalizeRandomEffects(
                         RandomEffectsPanel.Children.OfType<CheckBox>().Where(box => box.IsChecked == true)
                             .Select(box => box.Content as string ?? ""));
+                    draft.VideoDecoderMode = (DecodeMode)Math.Clamp(DecoderBox.SelectedIndex, 0, 2);
                     draft.Muted = MutedCheckBox.IsChecked == true;
                     draft.Retention = SelectedRetention;
                     draft.OnForeground = (PlaybackAction)ForegroundBox.SelectedIndex;

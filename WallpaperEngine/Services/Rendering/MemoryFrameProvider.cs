@@ -102,7 +102,7 @@ public static class MemoryFrameProvider
             Volatile.Write(ref _capacity, bytes);
         }
         IntPtr aligned = new((_allocation.ToInt64() + 31) & ~31L);
-        using var input = stream == null ? null : new StreamMediaInput(stream);
+        using var input = stream == null ? null : new CacheVideoInput(stream);
         using var media = input == null ? new Media(lib, file, FromType.FromPath) : new Media(lib, input);
         media.AddOption(":no-audio");
         media.AddOption(":no-spu");
